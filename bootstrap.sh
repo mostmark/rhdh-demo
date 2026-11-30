@@ -213,6 +213,9 @@ unset DEMO_PW RHDH_CLIENT_SECRET GITLAB_CLIENT_SECRET
 
 # ---------------------------------------------------------------- 6. root Application
 say "Root Application"
+# On a re-run the components are already Healthy at the old revision; remember it so the
+# wait below starts only after Argo CD has picked up the new one.
+old_rev="$(oc get applications.argoproj.io rhdh-demo -n openshift-gitops -o jsonpath='{.status.sync.revision}' 2>/dev/null || true)"
 oc apply -f - <<EOF
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -240,6 +243,14 @@ EOF
 
 say "Waiting for the components (up to ${WAIT_MINUTES} min; GitLab's first start takes ~10 min)"
 end=$(( $(date +%s) + WAIT_MINUTES * 60 ))
+if [ -n "$old_rev" ]; then
+  oc annotate applications.argoproj.io rhdh-demo -n openshift-gitops argocd.argoproj.io/refresh=hard --overwrite >/dev/null
+  for _ in $(seq 1 18); do
+    rev="$(oc get applications.argoproj.io rhdh-demo -n openshift-gitops -o jsonpath='{.status.sync.revision}' 2>/dev/null || true)"
+    [ "$rev" != "$old_rev" ] && { info "re-run: new revision ${rev:0:7}, waiting for the components to roll it out"; sleep 60; break; }
+    sleep 10
+  done
+fi
 while :; do
   rows="$(oc get applications.argoproj.io -n openshift-gitops -o jsonpath='{range .items[*]}{.metadata.name}={.status.sync.status}/{.status.health.status} {end}' 2>/dev/null || true)"
   printf '   %s %s\n' "$(date +%H:%M:%S)" "$rows"
