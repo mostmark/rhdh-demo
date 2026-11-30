@@ -38,6 +38,11 @@ matcher:
 matchers: {}
 updaters:
   sets: [${sets}]
+  config:
+    # The Red Hat VEX archive is large; the 2-minute default download timeout is too short
+    # and makes rhel-vex fail ("context deadline exceeded"), leaving no Red Hat data.
+    rhel-vex:
+      compressed_file_timeout: 30m
 notifier:
   connstring: ${conn}
   delivery_interval: 1m
