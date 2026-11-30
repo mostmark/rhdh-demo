@@ -3,16 +3,21 @@
 #
 #   ./bootstrap.sh                       # uses this repo on GitHub, branch main
 #   REVISION=wip ./bootstrap.sh          # test a branch
-#   DEMO_PASSWORD='…' ./bootstrap.sh     # choose the demo users' password (else generated)
+#   DEMO_PASSWORD='…' ./bootstrap.sh     # proposes this demo password (Enter keeps it)
 #
 # What it does (idempotent, safe to re-run):
 #   1. checks the oc login (cluster admin) and reads the apps domain
-#   2. installs the OpenShift GitOps operator and waits for the openshift-gitops Argo CD
-#   3. configures that Argo CD: cluster-admin for its controller (it installs operators),
-#      health checks for Applications (so sync waves wait), an 'rhdh' API account
-#   4. creates namespaces and generates secrets in the cluster (never in Git)
-#   5. applies the root Application; Argo CD installs everything else from this repo
-# Nothing secret is printed; the script says how to read the demo password.
+#   2. asks for the password all demo users share (Enter: generate one); without a
+#      terminal it uses DEMO_PASSWORD or generates one; a re-run keeps the existing one
+#   3. installs the OpenShift GitOps operator and waits for the openshift-gitops Argo CD
+#   4. configures that Argo CD: cluster-admin for its controller (it installs operators),
+#      health checks for Applications (so sync waves wait), an 'rhdh' API account, and
+#      Argo CD admin for the user running this script (OpenShift group cluster-admins)
+#   5. creates namespaces and generates secrets in the cluster (never in Git)
+#   6. applies the root Application; Argo CD installs everything else from this repo
+#   7. lists the demo users and their roles
+# The user running the script is also Developer Hub's RBAC super user (ADMIN_USER to
+# override). Secrets are not printed, except a DEMO_PASSWORD you passed in.
 set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/mostmark/rhdh-demo.git}"
@@ -40,8 +45,48 @@ oc get keycloak keycloak -n keycloak >/dev/null 2>&1 \
   || die "Keycloak CR 'keycloak' in namespace 'keycloak' not found (this cluster type provides it)"
 oc get secret keycloak-initial-admin -n keycloak >/dev/null 2>&1 \
   || die "Secret keycloak/keycloak-initial-admin not found"
+# The cluster administrator: Argo CD admin and Developer Hub super user. A token login
+# (system:..., kube:admin) has no Keycloak account; then the cluster type's user 'admin'.
+WHOAMI="$(oc whoami)"
+case "$WHOAMI" in system:*|kube:admin) ADMIN_USER="${ADMIN_USER:-admin}" ;; *) ADMIN_USER="${ADMIN_USER:-$WHOAMI}" ;; esac
+info "admin:   $ADMIN_USER (Argo CD admin, Developer Hub super user)"
 
-# ---------------------------------------------------------------- 2. GitOps operator
+# ---------------------------------------------------------------- 2. demo password
+say "Demo password (shared by all demo users)"
+valid_pw() { case "$1" in *[[:space:]]*) return 1 ;; esac; [ "${#1}" -ge 8 ]; }
+GENERATED_PW=0
+if oc get secret demo-credentials -n keycloak >/dev/null 2>&1; then
+  DEMO_PW="$(oc get secret demo-credentials -n keycloak -o jsonpath='{.data.DEMO_PASSWORD}' | base64 -d)"
+  info "kept: this cluster already has one (Secret keycloak/demo-credentials)"
+  GENERATED_PW=2
+else
+  DEMO_PW="${DEMO_PASSWORD:-}"
+  [ -z "$DEMO_PW" ] || valid_pw "$DEMO_PW" || die "DEMO_PASSWORD must have at least 8 characters and no spaces"
+  if [ -t 0 ]; then
+    if [ -n "$DEMO_PW" ]; then
+      info "DEMO_PASSWORD is set: $DEMO_PW"
+      question="Press Enter to use it, or type another password: "
+    else
+      question="Type a password, or press Enter to generate one: "
+    fi
+    while :; do
+      read -r -p "   $question" answer || { echo; answer=""; }   # end of input = Enter
+      [ -z "$answer" ] && break
+      if valid_pw "$answer"; then DEMO_PW="$answer"; break; fi
+      info "at least 8 characters and no spaces, please"
+    done
+  elif [ -n "$DEMO_PW" ]; then
+    info "using DEMO_PASSWORD: $DEMO_PW"
+  fi
+  if [ -z "$DEMO_PW" ]; then
+    DEMO_PW="$(rand 16)"; GENERATED_PW=1
+    info "generated a password (shown at the end how to read it)"
+  else
+    info "using the password you chose"
+  fi
+fi
+
+# ---------------------------------------------------------------- 3. GitOps operator
 say "OpenShift GitOps operator ($GITOPS_CHANNEL)"
 oc apply -f - <<EOF
 apiVersion: v1
@@ -78,7 +123,7 @@ done
   || die "openshift-gitops Argo CD did not become ready"
 info "openshift-gitops is ready"
 
-# ---------------------------------------------------------------- 3. Argo CD configuration
+# ---------------------------------------------------------------- 4. Argo CD configuration
 say "Argo CD configuration"
 oc apply -f - <<'EOF'
 # The platform Argo CD installs operators and CRDs, so its controller needs cluster-admin.
@@ -130,8 +175,13 @@ oc patch argocd openshift-gitops -n openshift-gitops --type merge --patch-file /
 }
 EOF
 info "controller has cluster-admin; health checks (Application, Backstage) and 'rhdh' account configured"
+# Argo CD (OpenShift login) maps the OpenShift group cluster-admins to role:admin. Being
+# cluster-admin through a ClusterRoleBinding to the user isn't a group, so add the admin.
+oc get group cluster-admins >/dev/null 2>&1 || oc adm groups new cluster-admins >/dev/null
+oc adm groups add-users cluster-admins "$ADMIN_USER" >/dev/null
+info "Argo CD admin: $ADMIN_USER (OpenShift group cluster-admins)"
 
-# ---------------------------------------------------------------- 4. namespaces and secrets
+# ---------------------------------------------------------------- 5. namespaces and secrets
 say "Namespaces and secrets"
 for ns in gitlab rhdh; do
   oc get namespace "$ns" >/dev/null 2>&1 || oc create namespace "$ns" >/dev/null
@@ -144,12 +194,6 @@ ensure_secret() { # ns name key=value...
   oc create secret generic "$name" -n "$ns" "${args[@]}" >/dev/null
   info "secret $ns/$name created"
 }
-if oc get secret demo-credentials -n keycloak >/dev/null 2>&1; then
-  DEMO_PW="$(oc get secret demo-credentials -n keycloak -o jsonpath='{.data.DEMO_PASSWORD}' | base64 -d)"
-else
-  DEMO_PW="${DEMO_PASSWORD:-$(rand 16)}"
-fi
-[ "${#DEMO_PW}" -ge 8 ] || die "DEMO_PASSWORD must be at least 8 characters"
 RHDH_CLIENT_SECRET="$(oc get secret demo-credentials -n keycloak -o jsonpath='{.data.RHDH_CLIENT_SECRET}' 2>/dev/null | base64 -d || true)"
 GITLAB_CLIENT_SECRET="$(oc get secret demo-credentials -n keycloak -o jsonpath='{.data.GITLAB_CLIENT_SECRET}' 2>/dev/null | base64 -d || true)"
 RHDH_CLIENT_SECRET="${RHDH_CLIENT_SECRET:-$(rand 40)}"
@@ -167,7 +211,7 @@ ensure_secret rhdh rhdh-secrets \
 ensure_secret rhdh rhdh-integrations "GITLAB_TOKEN=pending" "ARGOCD_TOKEN=pending"
 unset DEMO_PW RHDH_CLIENT_SECRET GITLAB_CLIENT_SECRET
 
-# ---------------------------------------------------------------- 5. root Application
+# ---------------------------------------------------------------- 6. root Application
 say "Root Application"
 oc apply -f - <<EOF
 apiVersion: argoproj.io/v1alpha1
@@ -188,6 +232,7 @@ spec:
         appsDomain: ${APPS_DOMAIN}
         repoURL: ${REPO_URL}
         targetRevision: ${REVISION}
+        adminUser: ${ADMIN_USER}
   syncPolicy:
     automated: {prune: true, selfHeal: true}
     retry: {limit: 10, backoff: {duration: 30s, factor: 2, maxDuration: 5m}}
@@ -205,9 +250,36 @@ while :; do
   sleep 30
 done
 
+# ---------------------------------------------------------------- 7. users and roles
 say "Done"
 info "Developer Hub: https://developer-hub.${APPS_DOMAIN}"
 info "GitLab:        https://gitlab.${APPS_DOMAIN}   (sign in with Keycloak)"
 info "Argo CD:       https://openshift-gitops-server-openshift-gitops.${APPS_DOMAIN}"
-info "Demo users sign in with the demo password:"
-info "  oc get secret demo-credentials -n keycloak -o jsonpath='{.data.DEMO_PASSWORD}' | base64 -d"
+
+say "Users"
+# From the cluster: the team groups the demo layer's team-access hook made, and the
+# Developer Hub roles it bound (ConfigMap rhdh/rbac-policies).
+teams="$(oc get groups -l rhdh-demo/team-access=true -o go-template='{{range .items}}{{.metadata.name}}{{range .users}} {{.}}{{end}}{{"\n"}}{{end}}' 2>/dev/null || true)"
+policy="$(oc get configmap rbac-policies -n rhdh -o jsonpath='{.data.rbac-policy\.csv}' 2>/dev/null || true)"
+if [ -z "$teams" ] || [ -z "$policy" ]; then
+  info "the demo organisation isn't applied yet; check again later with this script or in Developer Hub"
+else
+  printf '   %-20s %-24s %-24s %s\n' "User" "Team" "Developer Hub role" "Argo CD"
+  echo "$teams" | while read -r team users; do
+    [ -n "$team" ] && [ "$team" != rhdh-demo-platform-admins ] || continue
+    role="$(echo "$policy" | sed -n "s|^g, group:default/${team}, role:default/||p" | head -1)"
+    case "$role" in
+      platform-admin) argo="all demo apps" ;;
+      *) argo="its team's apps (project team-${team})" ;;
+    esac
+    for u in $users; do printf '   %-20s %-24s %-24s %s\n' "$u" "$team" "${role:-none}" "$argo"; done
+  done
+fi
+printf '   %-20s %-24s %-24s %s\n' "$ADMIN_USER" "(cluster admin)" "super user (all)" "admin (all apps)"
+echo
+case "$GENERATED_PW" in
+  0) info "The demo users share the password you chose (also in Secret keycloak/demo-credentials)." ;;
+  *) info "The demo users share one password; read it with:"
+     info "  oc get secret demo-credentials -n keycloak -o jsonpath='{.data.DEMO_PASSWORD}' | base64 -d" ;;
+esac
+info "$ADMIN_USER signs in with the cluster admin's own password."

@@ -55,6 +55,11 @@ data:
         policies-csv-file: /opt/app-root/src/rbac/rbac-policy.csv
         conditionalPoliciesFile: /opt/app-root/src/rbac/conditional-policies.yaml
         policyFileReload: true
+        # The cluster administrator (the user who ran bootstrap.sh): all permissions and the
+        # RBAC page, whatever the demo organisation looks like.
+        admin:
+          superUsers: [{name: "user:default/{{ .Values.adminUser }}"}]
+          users: [{name: "user:default/{{ .Values.adminUser }}"}]
         pluginsWithPermission: [catalog, scaffolder, permission, kubernetes, orchestrator, adoption-insights, extensions, homepage]
     integrations:
       gitlab:

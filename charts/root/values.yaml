@@ -2,6 +2,8 @@
 appsDomain: ""            # e.g. apps.ocp.example.com
 repoURL: ""               # this repository
 targetRevision: main
+adminUser: admin          # the cluster admin's username (bootstrap.sh: the user who ran it);
+                          # Developer Hub super user and RBAC admin
 
 components:
   operators: true         # wave 0: OpenShift Pipelines, RHDH operator

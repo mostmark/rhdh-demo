@@ -4,3 +4,4 @@ pluginVolumeSize: 5Gi               # default 2Gi is too small for this plugin s
 gitlabDiscoveryGroup: development   # catalog-info.yaml files in this GitLab group are discovered
 demoLayerRepo: demo/rhdh-demo-config  # GitLab repo of the demo layer (Tech Radar data: tech-radar.json there)
 components: {}                      # set by the root Application (feature toggles)
+adminUser: admin                    # set by the root Application: RBAC super user (the cluster admin)

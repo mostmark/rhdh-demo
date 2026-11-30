@@ -38,6 +38,7 @@ spec:
         appsDomain: {{ $root.Values.appsDomain }}
         components: {{ $root.Values.components | toJson }}
         platformRepo: {{ $root.Values.repoURL }}
+        adminUser: {{ $root.Values.adminUser | quote }}
       {{- if eq .name "gitlab" }}
       # the commit Argo CD synced: the seed copies software-templates/ from it
       parameters:
