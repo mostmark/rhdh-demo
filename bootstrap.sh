@@ -13,7 +13,8 @@
 #      enables the GitOps (and, after step 6, the Pipelines) OpenShift console plugins
 #   4. configures that Argo CD: cluster-admin for its controller (it installs operators),
 #      health checks for Applications (so sync waves wait), an 'rhdh' API account, and
-#      Argo CD admin for the user running this script (OpenShift group cluster-admins)
+#      Argo CD admin for the user running this script (OpenShift group cluster-admins);
+#      makes the OpenShift console's logout also end the Keycloak session
 #   5. creates namespaces and generates secrets in the cluster (never in Git)
 #   6. applies the root Application; Argo CD installs everything else from this repo
 #   7. lists the demo users and their roles
@@ -201,6 +202,23 @@ info "controller has cluster-admin; health checks (Application, Backstage) and '
 oc get group cluster-admins >/dev/null 2>&1 || oc adm groups new cluster-admins >/dev/null
 oc adm groups add-users cluster-admins "$ADMIN_USER" >/dev/null
 info "Argo CD admin: $ADMIN_USER (OpenShift group cluster-admins)"
+
+# OpenShift console logout: the console only ends its own session; the Keycloak session
+# stays, so the console signs the user straight back in. Send the browser to Keycloak's
+# logout afterwards (then back to the console's login). Left alone if already set.
+SSO_ISSUER="https://sso.${APPS_DOMAIN}/realms/sso"
+OCP_CLIENT="$(oc get oauth cluster -o jsonpath="{.spec.identityProviders[?(@.openID.issuer==\"${SSO_ISSUER}\")].openID.clientID}")"
+CONSOLE_URL="$(oc get console.config.openshift.io cluster -o jsonpath='{.status.consoleURL}')"
+if [ -n "$(oc get console.config.openshift.io cluster -o jsonpath='{.spec.authentication.logoutRedirect}')" ]; then
+  info "console logout redirect already set"
+elif [ -n "$OCP_CLIENT" ] && [ -n "$CONSOLE_URL" ]; then
+  back="$(printf '%s' "${CONSOLE_URL%/}/" | sed 's|:|%3A|g; s|/|%2F|g')"
+  oc patch console.config.openshift.io cluster --type merge \
+    -p '{"spec":{"authentication":{"logoutRedirect":"'"${SSO_ISSUER}/protocol/openid-connect/logout?client_id=${OCP_CLIENT}&post_logout_redirect_uri=${back}"'"}}}' >/dev/null
+  info "console logout also signs out of Keycloak"
+else
+  info "no OpenShift identity provider for ${SSO_ISSUER}; console logout redirect not set"
+fi
 
 # ---------------------------------------------------------------- 5. namespaces and secrets
 say "Namespaces and secrets"

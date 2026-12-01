@@ -50,6 +50,8 @@ bootstrap.sh
  │  enables its OpenShift console plugin
  ├─ gives its application controller the permissions to install operators, and makes
  │  the user running the script Argo CD admin (OpenShift group cluster-admins)
+ ├─ makes the OpenShift console's logout also end the Keycloak session (otherwise
+ │  the console signs the user straight back in)
  ├─ generates the secrets in the cluster (never in Git): demo password, GitLab root
  │  password, Keycloak client secrets, RHDH session and backend secrets
  ├─ applies the root Application with parameters: apps domain, repo URL, revision,
