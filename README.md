@@ -27,7 +27,7 @@ else from this repository.
 | Team access | Demo-layer hook Job `team-access` | From the demo organisation: Developer Hub roles (platform team → `platform-admin`, other teams → `developer`), one OpenShift group and one Argo CD project per team (each team sees its own apps) |
 | Demo layer | Argo CD app reading a repo in the in-cluster GitLab | Branding, teams and people, catalog, workloads: changed per demo without touching this repo |
 
-| Orchestrator | Argo CD: Serverless (`stable-1.37`) + Serverless Logic (1.39.2) operators, Knative, the CR's `orchestrator` flavour | Sample workflow `greeting` (prebuilt image); Notifications + Signals |
+| Orchestrator | Argo CD: Serverless (`stable-1.37`) + Serverless Logic (1.39.2) operators, Knative, the CR's `orchestrator` flavour | Sample workflow `greeting` (prebuilt image); workflows built on the cluster from GitLab group `workflows` (incl. `approve-request`); Notifications + Signals |
 | Dev Spaces | Argo CD: operator + CheCluster | `https://devspaces.<apps>`, sign-in through OpenShift (Keycloak), GitLab OAuth for clone/push; template repos get an *Open in Dev Spaces* link and a devfile |
 | Quay | Argo CD: Quay 3.17 + PostgreSQL + Redis as plain Deployments | **Demo-grade**: images on a PVC (LocalStorage); vulnerability scanning with Clair v4 (own PostgreSQL; data: Red Hat VEX, OSV, CVSS); `https://quay.<apps>`, admin `quayadmin`; Quay tab in Developer Hub (no token: public repositories) |
 
@@ -76,7 +76,8 @@ root Application (Helm chart charts/root) → one Application per component, syn
            people → Keycloak) and GitLab access (PostSync: people → Developers in
            `development`))
  wave 3  developer-hub (ConfigMaps, Backstage CR, Kubernetes reader)
- wave 4  orchestrator-workflows (SonataFlow greeting)
+ wave 4  orchestrator-workflows (SonataFlow greeting; build pipeline, ApplicationSet
+         workflow-apps and Broker for the workflows in GitLab group workflows)
 ```
 
 ## Repository layout
@@ -95,10 +96,11 @@ components/
   ci-triggers/                    # Tekton EventListener for GitLab push and tag events
   developer-hub/                  # Backstage CR, base app-config, dynamic plugins, Kubernetes reader
   orchestrator-infra/             # Serverless + Serverless Logic operators, Knative
-  orchestrator-workflows/         # sample workflow greeting
+  orchestrator-workflows/         # sample workflow greeting; building and deploying workflows
   devspaces/                      # Dev Spaces operator + CheCluster
   quay/                           # demo-grade Quay
 software-templates/               # platform software templates (Apache-2.0 sources, see its README)
+workflows/                        # shared workflow chart + Containerfile, platform workflows (see its README)
 docs/                             # design notes, versions, troubleshooting
 ```
 
@@ -136,6 +138,28 @@ parameters of the root Application.
   in the database and survive restarts.
 - The plugins' default configs read environment variables and use fixed provider ids
   (`gitlab.default`, `keycloakOrg.default`); the app-config uses the same ids.
+
+## Orchestrator workflows
+
+Besides the prebuilt `greeting`, workflows are built and deployed on the cluster, one GitLab
+repo each in the group `workflows` (the platform team are Maintainers):
+
+- A push to `main` runs the Pipeline `workflow-build` (namespace `rhdh-workflows`): the
+  OpenShift Serverless Logic builder (imported into the cluster registry) builds the image
+  from the repo's `Containerfile`, with the extensions the documented `build.sh` adds
+  (PostgreSQL persistence, OpenAPI calls, monitoring, jobs). Then the workflow restarts.
+- The ApplicationSet `workflow-apps` deploys every repo's Helm chart into `rhdh` (project
+  `workflows`): a `SonataFlow` (gitops profile, persistence in Developer Hub's PostgreSQL)
+  and its ConfigMaps, all rendered from the repo's `src/` (see `workflows/README.md`).
+- Developer Hub discovers each repo's `catalog-info.yaml` (component, matching template).
+- Workflows call Developer Hub (notifications, catalog) with `WORKFLOWS_TOKEN`: an
+  `externalAccess` token limited to those plugins, generated in the cluster (Secret
+  `rhdh/rhdh-workflow-token`).
+- Approvals: a workflow waits in a callback state for `rhdh.approval.decision`; the platform
+  workflow `approve-request` sends it through the Knative Broker `rhdh/default` to that run.
+- Developer Hub runs one pod at a time (Recreate): its PostgreSQL also serves the Data
+  Index, the jobs service and the workflows, and two pods during a rolling update ran it out
+  of connections.
 
 ## Sync ordering
 
