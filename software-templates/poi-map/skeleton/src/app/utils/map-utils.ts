@@ -1,4 +1,10 @@
-import { icon, Layer, marker, Marker, markerClusterGroup, tileLayer, TileLayer, TileLayerOptions } from "leaflet";
+import { icon, Layer, marker, Marker, MarkerClusterGroup, MarkerClusterGroupOptions, tileLayer, TileLayer, TileLayerOptions } from "leaflet";
+// The plugin adds markerClusterGroup to Leaflet's global object (window.L). The bundler gives
+// this module its own copy of Leaflet's exports, without the plugin's additions, so take it
+// from window.L, as @bluehalo/ngx-leaflet-markercluster does.
+import "leaflet.markercluster";
+const markerClusterGroup = (options?: MarkerClusterGroupOptions): MarkerClusterGroup =>
+  (window as unknown as { L: { markerClusterGroup: (o?: MarkerClusterGroupOptions) => MarkerClusterGroup } }).L.markerClusterGroup(options);
 import { PoiRecord } from "../models/custom-types";
 
 export const createTileLayer = (
