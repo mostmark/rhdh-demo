@@ -11,6 +11,8 @@ metadata:
     backstage.io/kubernetes-id: ${{ values.component_id }}
     tekton.dev/cicd: "true"
     backstage.io/techdocs-ref: dir:.
+    # Workflows tab (Orchestrator): lists the workflows run for this component
+    orchestrator.io/workflows: '[]'
     gitlab.com/project-slug: development/${{ values.component_id }}
     {%- if values.registry == 'quay' %}
     quay.io/repository-slug: development/${{ values.component_id }}

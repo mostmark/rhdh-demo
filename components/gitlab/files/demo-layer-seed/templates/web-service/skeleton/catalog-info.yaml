@@ -10,6 +10,8 @@ metadata:
     backstage.io/kubernetes-namespace: ${{ values.namespace }}
     argocd/app-name: ${{ values.name }}
     tekton.dev/cicd: "true"
+    # Workflows tab (Orchestrator): lists the workflows run for this component
+    orchestrator.io/workflows: '[]'
   links:
     - url: https://${{ values.name }}-${{ values.namespace }}.${{ values.appsDomain }}
       title: Live application

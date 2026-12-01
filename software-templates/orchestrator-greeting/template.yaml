@@ -7,6 +7,9 @@ metadata:
     Run the Orchestrator's Greeting workflow (a serverless workflow on OpenShift Serverless
     Logic) for a component you pick. Shows how a software template hands work to a
     workflow: the run is linked to the component and appears on its Workflows tab.
+  annotations:
+    # marks it as a workflow template (as upstream's greeting template)
+    orchestrator.io/workflows: '["greeting"]'
   tags:
     - orchestrator
     - workflow
@@ -20,11 +23,14 @@ spec:
         targetEntity:
           title: Component
           type: string
-          description: The component this workflow run belongs to; its Workflows tab lists the run.
+          description: >-
+            The component this workflow run belongs to; its Workflows tab lists the run. Only
+            components with a Workflows tab (annotation orchestrator.io/workflows) are listed.
           ui:field: EntityPicker
           ui:options:
             catalogFilter:
               kind: Component
+              metadata.annotations.orchestrator.io/workflows: { exists: true }
     - title: Workflow input
       required: [language]
       properties:

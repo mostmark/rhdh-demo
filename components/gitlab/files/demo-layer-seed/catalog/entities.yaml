@@ -29,6 +29,8 @@ metadata:
     backstage.io/kubernetes-namespace: demo-hello
     argocd/app-name: hello-service
     tekton.dev/cicd: "true"
+    # Workflows tab (Orchestrator), with the sample workflow
+    orchestrator.io/workflows: '["greeting"]'
   links:
     - url: https://hello-service-demo-hello.__APPS_DOMAIN__
       title: Hello Service
