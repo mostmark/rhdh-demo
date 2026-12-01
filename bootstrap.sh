@@ -9,7 +9,8 @@
 #   1. checks the oc login (cluster admin) and reads the apps domain
 #   2. asks for the password all demo users share (Enter: generate one); without a
 #      terminal it uses DEMO_PASSWORD or generates one; a re-run keeps the existing one
-#   3. installs the OpenShift GitOps operator and waits for the openshift-gitops Argo CD
+#   3. installs the OpenShift GitOps operator and waits for the openshift-gitops Argo CD;
+#      enables the GitOps (and, after step 6, the Pipelines) OpenShift console plugins
 #   4. configures that Argo CD: cluster-admin for its controller (it installs operators),
 #      health checks for Applications (so sync waves wait), an 'rhdh' API account, and
 #      Argo CD admin for the user running this script (OpenShift group cluster-admins)
@@ -29,6 +30,25 @@ say()  { printf '\n== %s\n' "$*"; }
 info() { printf '   %s\n' "$*"; }
 die()  { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 rand() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
+# Enable an operator's OpenShift console plugin. Operators installed from the CLI or by
+# Argo CD create the ConsolePlugin but, unlike the console's install dialog, don't enable
+# it. Waits up to $2 seconds for the ConsolePlugin; adds it to the console's plugin list
+# once (other enabled plugins stay).
+enable_console_plugin() { # name [wait-seconds]
+  local name="$1" waited=0
+  until oc get consoleplugin "$name" >/dev/null 2>&1; do
+    [ "$waited" -lt "${2:-0}" ] || { info "console plugin $name not found (yet); not enabled"; return 0; }
+    sleep 10; waited=$((waited + 10))
+  done
+  local enabled; enabled="$(oc get console.operator.openshift.io cluster -o jsonpath='{.spec.plugins}')"
+  case "$enabled" in *"\"$name\""*) info "console plugin $name already enabled"; return 0 ;; esac
+  if [ -z "$enabled" ] || [ "$enabled" = "[]" ]; then
+    oc patch console.operator.openshift.io cluster --type merge -p '{"spec":{"plugins":["'"$name"'"]}}' >/dev/null
+  else
+    oc patch console.operator.openshift.io cluster --type json -p '[{"op":"add","path":"/spec/plugins/-","value":"'"$name"'"}]' >/dev/null
+  fi
+  info "console plugin $name enabled"
+}
 
 for cmd in oc openssl; do command -v "$cmd" >/dev/null || die "$cmd is required"; done
 
@@ -122,6 +142,7 @@ done
 [ "$(oc get deploy openshift-gitops-server -n openshift-gitops -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" = "1" ] \
   || die "openshift-gitops Argo CD did not become ready"
 info "openshift-gitops is ready"
+enable_console_plugin gitops-plugin 120
 
 # ---------------------------------------------------------------- 4. Argo CD configuration
 say "Argo CD configuration"
@@ -260,6 +281,8 @@ while :; do
   [ "$(date +%s)" -lt "$end" ] || { info "not all components are Synced/Healthy yet; check them in Argo CD"; break; }
   sleep 30
 done
+# OpenShift Pipelines is installed by Argo CD (component operators); its plugin exists by now
+enable_console_plugin pipelines-console-plugin 300
 
 # ---------------------------------------------------------------- 7. users and roles
 say "Done"

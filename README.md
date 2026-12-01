@@ -46,14 +46,16 @@ bootstrap.sh
  ├─ checks the oc login, reads the apps domain
  ├─ asks for the demo users' shared password (Enter: generate; DEMO_PASSWORD proposes one;
  │  without a terminal it uses DEMO_PASSWORD or generates; a re-run keeps the existing one)
- ├─ installs the OpenShift GitOps operator, waits for the openshift-gitops Argo CD
+ ├─ installs the OpenShift GitOps operator, waits for the openshift-gitops Argo CD,
+ │  enables its OpenShift console plugin
  ├─ gives its application controller the permissions to install operators, and makes
  │  the user running the script Argo CD admin (OpenShift group cluster-admins)
  ├─ generates the secrets in the cluster (never in Git): demo password, GitLab root
  │  password, Keycloak client secrets, RHDH session and backend secrets
  ├─ applies the root Application with parameters: apps domain, repo URL, revision,
  │  admin user (Developer Hub RBAC super user), component toggles
- └─ waits for the components, then lists the demo users with their teams and roles
+ └─ waits for the components, enables the Pipelines console plugin, then lists the
+    demo users with their teams and roles
 root Application (Helm chart charts/root) → one Application per component, sync waves:
  wave 0  operators: Pipelines, RHDH operator
          devspaces (operator, CheCluster; before the gitlab seed writes its OAuth Secret)
