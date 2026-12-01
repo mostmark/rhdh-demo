@@ -40,3 +40,7 @@ Dev Spaces image `udi-rhel9`, the gateway's backend address, the map's OpenStree
 following the generator's `maven-4.0.1` project: Quarkus REST instead of RESTEasy Classic,
 `jakarta.*` imports, the script-only Maven wrapper (Maven 3.9.16); the Dev Spaces workspace
 uses the image's JDK 21 (its default is 17, and it has no JDK 25).
+The workshop's `poi-backend` and `poi-gateway` are upgraded the same way from Quarkus
+2.16.6.Final (`quarkus update`, plus Jackson 3), and `poi-map` from Angular 15 to 22
+(`ng update` one major at a time, the application builder, `@bluehalo/ngx-leaflet` instead
+of the discontinued `@asymmetrik` packages) on UBI 10 Node.js 24 and nginx 1.26 images.

@@ -1,5 +1,5 @@
-import { AfterViewInit, Component } from '@angular/core';
-import { LeafletControlLayersConfig } from '@asymmetrik/ngx-leaflet';
+import { AfterViewInit, Component, ChangeDetectionStrategy } from '@angular/core';
+import { LeafletControlLayersConfig } from '@bluehalo/ngx-leaflet';
 import { latLng, Map, Layer, TileLayer, MapOptions } from 'leaflet';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -10,9 +10,11 @@ import { createNewBackendLayer, createTileLayer } from '../../utils/map-utils';
 import { environment as env } from '../../../environments/environment';
 
 @Component({
-  selector: 'app-poi-map',
-  templateUrl: './poi-map.component.html',
-  styleUrls: ['./poi-map.component.css'],
+    selector: 'app-poi-map',
+    templateUrl: './poi-map.component.html',
+    styleUrls: ['./poi-map.component.css'],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    standalone: false
 })
 export class PoiMapComponent implements AfterViewInit {
   

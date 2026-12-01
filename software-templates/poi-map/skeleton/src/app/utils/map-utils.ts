@@ -1,4 +1,4 @@
-import { icon, Layer, marker, Marker, markerClusterGroup, tileLayer, TileLayer } from "leaflet";
+import { icon, Layer, marker, Marker, markerClusterGroup, tileLayer, TileLayer, TileLayerOptions } from "leaflet";
 import { PoiRecord } from "../models/custom-types";
 
 export const createTileLayer = (
@@ -7,14 +7,17 @@ export const createTileLayer = (
     attribution: string,
     token: string
 ): TileLayer => {
-    return tileLayer(tileUrl, {
+    // accessToken fills {accessToken} in tile URLs that need one (Leaflet's types no longer
+    // allow extra options, hence the wider type)
+    const options: TileLayerOptions & { accessToken: string } = {
       id: tileId,
       attribution: attribution,
       tileSize: 512,
       maxZoom: 18,
       zoomOffset: -1,
       accessToken: token
-    });
+    };
+    return tileLayer(tileUrl, options);
 }
 
 export const createDefaultMarker = (
