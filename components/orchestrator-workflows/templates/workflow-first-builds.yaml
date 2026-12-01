@@ -1,0 +1,95 @@
+# First builds: a workflow repo seeded before this component exists (fresh install: the
+# GitLab seed runs in wave 1, the build namespace and Pipeline arrive in wave 4) had its
+# push event dropped. After every sync, each repo in the group with a Chart.yaml but no
+# image (and no build running) gets a push event replayed to the EventListener, so the
+# normal trigger (ci-triggers, workflow-build) builds it.
+{{- if .Values.workflows.eventListenerUrl }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: workflow-first-builds
+  namespace: {{ .Values.workflows.buildNamespace }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workflow-first-builds
+  namespace: {{ .Values.workflows.buildNamespace }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+rules:
+  - {apiGroups: [image.openshift.io], resources: [imagestreamtags], verbs: [get]}
+  - {apiGroups: [tekton.dev], resources: [pipelineruns], verbs: [get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: workflow-first-builds
+  namespace: {{ .Values.workflows.buildNamespace }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: workflow-first-builds}
+subjects: [{kind: ServiceAccount, name: workflow-first-builds}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: workflow-first-builds
+  namespace: {{ .Values.workflows.buildNamespace }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-weight: "1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      serviceAccountName: workflow-first-builds
+      restartPolicy: Never
+      containers:
+        - name: first-builds
+          image: {{ .Values.cliImage }}
+          env:
+            - {name: GITLAB, value: "https://gitlab.{{ .Values.appsDomain }}"}
+            - {name: GROUP, value: {{ .Values.workflows.group | quote }}}
+            - {name: LISTENER, value: {{ .Values.workflows.eventListenerUrl | quote }}}
+          command: [/bin/bash, -c]
+          args:
+            - |
+              set -euo pipefail
+              projects="$(curl -sf "$GITLAB/api/v4/groups/$GROUP/projects?simple=true&per_page=100")" || {
+                echo "group $GROUP not readable (yet); nothing to build"; exit 0; }
+              printf '%s' "$projects" | python3 -c '
+              import json, sys
+              for p in json.load(sys.stdin):
+                  print(p["id"], p["path"], p["path_with_namespace"], p["http_url_to_repo"])
+              ' | while read -r id name full url; do
+                if oc get imagestreamtag "$name:latest" >/dev/null 2>&1; then
+                  echo "$name: image exists"; continue
+                fi
+                if ! curl -sf -o /dev/null --head "$GITLAB/api/v4/projects/$id/repository/files/Chart.yaml?ref=main"; then
+                  echo "$name: no Chart.yaml on main, not a workflow"; continue
+                fi
+                if oc get pipelinerun -l "rhdh-demo/workflow=$name" -o jsonpath='{range .items[*]}{.metadata.name}={.status.completionTime}{"\n"}{end}' \
+                    | grep -q '=$'; then
+                  echo "$name: build already running"; continue
+                fi
+                sha="$(curl -sf "$GITLAB/api/v4/projects/$id/repository/branches/main" \
+                  | python3 -c 'import json,sys; print(json.load(sys.stdin)["commit"]["id"])')"
+                body="$(python3 -c 'import json,sys; n,f,u,s=sys.argv[1:]; print(json.dumps({"object_kind":"push","event_name":"push","ref":"refs/heads/main","after":s,"project":{"name":n,"path_with_namespace":f,"git_http_url":u}}))' \
+                  "$name" "$full" "$url" "$sha")"
+                if curl -sf -o /dev/null -X POST -H 'Content-Type: application/json' -d "$body" "$LISTENER"; then
+                  echo "$name: no image; build started for $sha"
+                else
+                  echo "$name: no image, but the EventListener $LISTENER did not accept the event"
+                fi
+              done
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+{{- end }}

@@ -1,5 +1,6 @@
 appsDomain: ""
 components: {}
+cliImage: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
 backstageName: developer-hub         # the Backstage CR: its PostgreSQL holds the workflow data
 # greeting from github.com/rhdhorchestrator/serverless-workflows (workflows/greeting);
 # the newest prebuilt image is tagged osl_1_38 (no osl_1_39 build yet).
@@ -17,3 +18,5 @@ workflows:
   runtimeImage: registry.access.redhat.com/ubi9/openjdk-17-runtime:1.24
   broker: default
   platformGroup: rhdh-demo-platform-admins   # OpenShift group: sees the workflow apps in Argo CD
+  # push events go here (ci-triggers); also used to start the first build of seeded repos
+  eventListenerUrl: http://el-gitlab-push.rhdh-demo-ci.svc.cluster.local:8080
