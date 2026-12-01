@@ -36,3 +36,7 @@ instead of Vault, External Secrets, a separate Argo CD and webhook Jobs), new ca
 multi-stage `Dockerfile`s (the Maven build runs in the image build) and `.dockerignore`s,
 Dev Spaces image `udi-rhel9`, the gateway's backend address, the map's OpenStreetMap tiles
 (Mapbox token removed), and the shared Helm charts in `_shared/charts`.
+`quarkus-service` is upgraded from Quarkus 2.11.3.Final to 4.0.1 on Java 21 (UBI 10 images),
+following the generator's `maven-4.0.1` project: Quarkus REST instead of RESTEasy Classic,
+`jakarta.*` imports, the script-only Maven wrapper (Maven 3.9.16); the Dev Spaces workspace
+uses the image's JDK 21 (its default is 17, and it has no JDK 25).
