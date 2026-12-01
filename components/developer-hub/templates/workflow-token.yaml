@@ -1,0 +1,67 @@
+{{- if (.Values.components).orchestrator }}
+# Token for Orchestrator workflows that call Developer Hub (send notifications, read the
+# catalog): backend.auth.externalAccess in app-config-base. Generated once in the cluster
+# (never in Git) before Developer Hub syncs; workflows read it from the same Secret.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rhdh-workflow-token
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-2"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: rhdh-workflow-token
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-2"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+rules:
+  - {apiGroups: [""], resources: [secrets], verbs: [get, create]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rhdh-workflow-token
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-2"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: rhdh-workflow-token}
+subjects: [{kind: ServiceAccount, name: rhdh-workflow-token}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rhdh-workflow-token
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-weight: "-1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      serviceAccountName: rhdh-workflow-token
+      restartPolicy: Never
+      containers:
+        - name: token
+          image: {{ .Values.cliImage }}
+          command: [/bin/bash, -c]
+          args:
+            - |
+              set -euo pipefail
+              if oc get secret rhdh-workflow-token >/dev/null 2>&1; then
+                echo "secret rhdh-workflow-token exists"
+              else
+                oc create secret generic rhdh-workflow-token \
+                  --from-literal=WORKFLOWS_TOKEN="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)" >/dev/null
+                echo "created secret rhdh-workflow-token"
+              fi
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+{{- end }}

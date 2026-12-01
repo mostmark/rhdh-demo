@@ -2,7 +2,7 @@
 # The seed Job prepends: APPS, DEMO_GROUP, DEMO_REPO, DEV_GROUP, SYSTEM_HOOK_URL,
 # DEVSPACES_URL, DEVSPACES_SECRET_EXISTS, CURRENT_TOKEN, FILES, TEMPLATES_SRC (a folder in
 # the GitLab pod, or empty), TEMPLATES_GROUP, TEMPLATES_REPO, TEMPLATES_REVISION,
-# CURRENT_HOOKS_TOKEN.
+# CURRENT_HOOKS_TOKEN, WORKFLOW_GROUP and WORKFLOWS_SRC (Orchestrator workflow repos).
 # Idempotent: existing groups, projects and a still-valid token are left alone; the
 # demo-layer repo is only updated while it holds nothing but seed commits.
 
@@ -174,32 +174,33 @@ unless SYSTEM_HOOK_URL.to_s.empty?
   end
 end
 
-# Platform software templates: the platform repo's software-templates/ folder (fetched into
-# TEMPLATES_SRC by seed.sh) in a public repo that Developer Hub's base app-config
-# registers. Kept identical to the platform (files created, updated and deleted) as long
-# as every commit is a seed commit; after someone else commits it is left alone.
-if !TEMPLATES_SRC.to_s.empty? && Dir.exist?(TEMPLATES_SRC)
-  tgroup = ensure_group.call(TEMPLATES_GROUP)
-  tpath = "#{TEMPLATES_GROUP}/#{TEMPLATES_REPO}"
-  tproject = Project.find_by_full_path(tpath)
-  unless tproject
-    params = { name: TEMPLATES_REPO, path: TEMPLATES_REPO, namespace_id: tgroup.id,
+# Keeps a public GitLab repo identical to platform folders (later folders win on the same
+# path; files created, updated and deleted) as long as every commit is a seed commit (msg);
+# after someone else commits it is left alone. __APPS_DOMAIN__ becomes the apps domain.
+sync_repo = lambda do |group_path, repo_name, sources, msg|
+  rgroup = ensure_group.call(group_path)
+  rpath = "#{group_path}/#{repo_name}"
+  rproject = Project.find_by_full_path(rpath)
+  unless rproject
+    params = { name: repo_name, path: repo_name, namespace_id: rgroup.id,
                visibility_level: Gitlab::VisibilityLevel::PUBLIC }
     params[:organization_id] = org_id if org_id
-    tproject = Projects::CreateService.new(root, params).execute
-    raise "project #{tpath}: #{tproject.errors.full_messages.join(', ')}" unless tproject.persisted?
+    rproject = Projects::CreateService.new(root, params).execute
+    raise "project #{rpath}: #{rproject.errors.full_messages.join(', ')}" unless rproject.persisted?
 
-    log.call("created project #{tpath}")
+    log.call("created project #{rpath}")
   end
-  tmsg = 'Seed the platform software templates'
-  trepo = tproject.repository
-  files = Dir.glob('**/*', File::FNM_DOTMATCH, base: TEMPLATES_SRC)
-             .select { |f| File.file?(File.join(TEMPLATES_SRC, f)) && !f.split('/').include?('.git') }
-  twanted = files.to_h do |f|
-    data = File.binread(File.join(TEMPLATES_SRC, f))
-    text = data.dup.force_encoding('UTF-8')
-    data = text.gsub('__APPS_DOMAIN__', APPS).b if text.valid_encoding?
-    [f, { data: data, exec: File.executable?(File.join(TEMPLATES_SRC, f)) }]
+  rrepo = rproject.repository
+  wanted = {}
+  sources.each do |src|
+    Dir.glob('**/*', File::FNM_DOTMATCH, base: src)
+       .select { |f| File.file?(File.join(src, f)) && !f.split('/').include?('.git') }
+       .each do |f|
+      data = File.binread(File.join(src, f))
+      text = data.dup.force_encoding('UTF-8')
+      data = text.gsub('__APPS_DOMAIN__', APPS).b if text.valid_encoding?
+      wanted[f] = { data: data, exec: File.executable?(File.join(src, f)) }
+    end
   end
   act = lambda do |kind, path, file|
     a = { action: kind, file_path: path }
@@ -209,14 +210,14 @@ if !TEMPLATES_SRC.to_s.empty? && Dir.exist?(TEMPLATES_SRC)
     end
     a
   end
-  if trepo.empty?
-    trepo.commit_files(root, branch_name: 'main', message: "#{tmsg} (#{TEMPLATES_REVISION[0, 7]})",
-                             actions: twanted.sort.map { |p, f| act.call(:create, p, f) })
-    tproject.change_head('main') if tproject.respond_to?(:change_head)
-    log.call("seeded #{tpath} with #{twanted.size} files")
-  elsif trepo.commits('main', limit: 1000).all? { |c| c.safe_message.to_s.start_with?(tmsg) }
-    actions = twanted.sort.filter_map do |p, f|
-      blob = trepo.blob_at('main', p)
+  if rrepo.empty?
+    rrepo.commit_files(root, branch_name: 'main', message: "#{msg} (#{TEMPLATES_REVISION[0, 7]})",
+                             actions: wanted.sort.map { |p, f| act.call(:create, p, f) })
+    rproject.change_head('main') if rproject.respond_to?(:change_head)
+    log.call("seeded #{rpath} with #{wanted.size} files")
+  elsif rrepo.commits('main', limit: 1000).all? { |c| c.safe_message.to_s.start_with?(msg) }
+    actions = wanted.sort.filter_map do |p, f|
+      blob = rrepo.blob_at('main', p)
       if blob.nil?
         act.call(:create, p, f)
       else
@@ -224,15 +225,37 @@ if !TEMPLATES_SRC.to_s.empty? && Dir.exist?(TEMPLATES_SRC)
         act.call(:update, p, f) if blob.data.b != f[:data]
       end
     end
-    (trepo.ls_files('main') - twanted.keys).each { |p| actions << act.call(:delete, p, nil) }
+    (rrepo.ls_files('main') - wanted.keys).each { |p| actions << act.call(:delete, p, nil) }
     if actions.empty?
-      log.call("#{tpath} matches the platform repo")
+      log.call("#{rpath} matches the platform repo")
     else
-      trepo.commit_files(root, branch_name: 'main', message: "#{tmsg} (#{TEMPLATES_REVISION[0, 7]})", actions: actions)
-      log.call("updated #{tpath}: #{actions.size} files")
+      rrepo.commit_files(root, branch_name: 'main', message: "#{msg} (#{TEMPLATES_REVISION[0, 7]})", actions: actions)
+      log.call("updated #{rpath}: #{actions.size} files")
     end
   else
-    log.call("#{tpath} has commits besides the seed; not touched")
+    log.call("#{rpath} has commits besides the seed; not touched")
+  end
+end
+
+# Platform software templates: the platform repo's software-templates/ folder (fetched into
+# TEMPLATES_SRC by seed.sh), which Developer Hub's base app-config registers.
+if !TEMPLATES_SRC.to_s.empty? && Dir.exist?(TEMPLATES_SRC)
+  sync_repo.call(TEMPLATES_GROUP, TEMPLATES_REPO, [TEMPLATES_SRC], 'Seed the platform software templates')
+end
+
+# Orchestrator workflows (component orchestrator-workflows): the group WORKFLOW_GROUP, and
+# one repo per platform workflow (workflows/<name>/ in the platform repo, on top of the
+# shared chart and Containerfile in workflows/_chart/). Pushes build and deploy them.
+if !WORKFLOW_GROUP.to_s.empty?
+  ensure_group.call(WORKFLOW_GROUP)
+  if !WORKFLOWS_SRC.to_s.empty? && Dir.exist?(WORKFLOWS_SRC)
+    chart = File.join(WORKFLOWS_SRC, '_chart')
+    Dir.children(WORKFLOWS_SRC).sort.each do |name|
+      dir = File.join(WORKFLOWS_SRC, name)
+      next if name.start_with?('_', '.') || !File.directory?(dir)
+
+      sync_repo.call(WORKFLOW_GROUP, name, [chart, dir], 'Seed the platform workflow')
+    end
   end
 end
 

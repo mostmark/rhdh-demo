@@ -1,0 +1,10 @@
+# Events between workflows (for example an approval decision that resumes a waiting
+# workflow): a Knative Broker in rhdh. A workflow that produces events sends them here
+# (SonataFlow spec.sink); one that consumes events gets a Trigger from the operator
+# (SonataFlow spec.sources). In-memory channel: fine for demos, events don't survive a
+# restart of the eventing components.
+apiVersion: eventing.knative.dev/v1
+kind: Broker
+metadata:
+  name: {{ .Values.workflows.broker }}
+  namespace: {{ .Release.Namespace }}

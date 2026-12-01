@@ -14,6 +14,7 @@ done
   echo "require 'base64'; require 'json'"
   echo "ORG = JSON.parse(Base64.decode64('$(printf %s "$org" | base64 -w0)'))"
   echo "DEV_GROUP = '${DEV_GROUP}'"
+  echo "WORKFLOW_GROUP = '${WORKFLOW_GROUP:-}'"
   echo "DRY_RUN = ${DRY_RUN:-false}"
   cat /script/gitlab-access.rb
 } | oc exec -i -n gitlab deploy/gitlab -- gitlab-rails runner - 2>&1 | grep -E '^access:|Error|error'

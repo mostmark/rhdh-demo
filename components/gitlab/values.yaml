@@ -26,3 +26,8 @@ templates:
   group: platform
   repo: software-templates
   path: software-templates
+# Orchestrator workflows: group of the workflow repos; the platform's own workflows
+# (workflows/<name>/ on top of workflows/_chart/) are seeded there.
+workflows:
+  group: workflows
+  path: workflows

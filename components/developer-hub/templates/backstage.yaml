@@ -28,6 +28,9 @@ spec:
         - name: rhdh-integrations        # GitLab and Argo CD tokens, filled by the seed Jobs
         - name: rhdh-k8s-reader-token    # becomes the env var 'token'
           key: token
+        {{- if (.Values.components).orchestrator }}
+        - name: rhdh-workflow-token      # WORKFLOWS_TOKEN: Orchestrator workflows call Developer Hub
+        {{- end }}
     extraFiles:
       configMaps:
         # RBAC policy, written by the demo layer's team-access hook. Mounted as a directory

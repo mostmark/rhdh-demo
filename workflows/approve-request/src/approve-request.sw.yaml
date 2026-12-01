@@ -1,0 +1,40 @@
+# Approve or reject a request that another workflow is waiting for (callback state on the
+# event type rhdh.approval.decision). The decision goes to the Broker as a CloudEvent with
+# kogitoprocrefid = the waiting run's ID, so only that run continues.
+id: approve-request
+version: "1.0"
+specVersion: "0.8"
+name: Approve request
+description: Approve or reject a request that a workflow is waiting for; the waiting workflow continues with your decision.
+annotations:
+  - workflow-type/infrastructure
+dataInputSchema:
+  failOnValidationErrors: true
+  schema: schemas/approve-request-input-schema.json
+functions:
+  - name: sendDecision
+    type: rest
+    operation: specs/events.yaml#sendEvent
+  - name: result
+    type: expression
+    operation: '{ "result": { "message": ("Request " + .requestId + ": " + .decision + (if .decision == "approve" then "d" else "ed" end)), "outputs": [ { "key": "Request", "value": .requestId }, { "key": "Decision", "value": .decision }, { "key": "Comment", "value": (.comment // "") } ] } }'
+start: SendDecision
+states:
+  - name: SendDecision
+    type: operation
+    actions:
+      - name: sendDecision
+        functionRef:
+          refName: sendDecision
+          arguments:
+            ce-specversion: "1.0"
+            ce-id: $WORKFLOW.instanceId
+            ce-source: approve-request
+            ce-type: rhdh.approval.decision
+            ce-kogitoprocrefid: .requestId
+            decision: .decision
+            comment: .comment // ""
+      - name: setResult
+        functionRef: {refName: result}
+        actionDataFilter: {useResults: true}
+    end: true

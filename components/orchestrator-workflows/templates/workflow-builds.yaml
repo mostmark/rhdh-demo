@@ -1,0 +1,117 @@
+# Building workflows (one GitLab repo each in group workflows/): every push to main runs
+# the Pipeline workflow-build here (started by the ci-triggers EventListener). It builds
+# the image with the Serverless Logic builder, the same two-stage build the operator uses
+# (Containerfile in the workflow repo), pushes it to the cluster registry
+# (<buildNamespace>/<workflow>:latest) and restarts the workflow in rhdh. Argo CD deploys
+# the workflow itself (ApplicationSet workflow-apps).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.workflows.buildNamespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+---
+# The builder image from registry.redhat.io, imported by the cluster (its pull secret), so
+# buildah pulls it from the cluster registry without registry.redhat.io credentials.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: logic-swf-builder
+  namespace: {{ .Values.workflows.buildNamespace }}
+spec:
+  tags:
+    - name: {{ .Values.workflows.builder.tag | quote }}
+      from: {kind: DockerImage, name: "{{ .Values.workflows.builder.image }}:{{ .Values.workflows.builder.tag }}"}
+      referencePolicy: {type: Local}
+      importPolicy: {importMode: PreserveOriginal}
+---
+# Workflow pods in rhdh pull the images built here.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: rhdh-workflow-image-pullers
+  namespace: {{ .Values.workflows.buildNamespace }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: "system:image-puller"}
+subjects:
+  - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "system:serviceaccounts:{{ .Release.Namespace }}"}
+---
+# The pipeline restarts the workflow's Deployment in rhdh after a build.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workflow-restarter
+  namespace: {{ .Release.Namespace }}
+rules:
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, list, patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: workflow-build-restarter
+  namespace: {{ .Release.Namespace }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: workflow-restarter}
+subjects:
+  - {kind: ServiceAccount, name: pipeline, namespace: {{ .Values.workflows.buildNamespace }}}
+---
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: workflow-build
+  namespace: {{ .Values.workflows.buildNamespace }}
+spec:
+  params:
+    - {name: git-url, type: string}
+    - {name: git-revision, type: string, default: main}
+    - {name: workflow, type: string, description: "repo name = workflow id = SonataFlow name"}
+  workspaces:
+    - name: source
+  tasks:
+    - name: fetch-source
+      taskRef:
+        resolver: cluster
+        params:
+          - {name: kind, value: task}
+          - {name: name, value: git-clone}
+          - {name: namespace, value: openshift-pipelines}
+      params:
+        - {name: URL, value: $(params.git-url)}
+        - {name: REVISION, value: $(params.git-revision)}
+      workspaces:
+        - {name: output, workspace: source}
+    - name: build-image
+      runAfter: [fetch-source]
+      taskRef:
+        resolver: cluster
+        params:
+          - {name: kind, value: task}
+          - {name: name, value: buildah}
+          - {name: namespace, value: openshift-pipelines}
+      params:
+        - {name: IMAGE, value: "image-registry.openshift-image-registry.svc:5000/{{ .Values.workflows.buildNamespace }}/$(params.workflow):latest"}
+        - {name: DOCKERFILE, value: ./Containerfile}
+        - name: BUILD_ARGS
+          value:
+            - "BUILDER_IMAGE=image-registry.openshift-image-registry.svc:5000/{{ .Values.workflows.buildNamespace }}/logic-swf-builder:{{ .Values.workflows.builder.tag }}"
+            - "RUNTIME_IMAGE={{ .Values.workflows.runtimeImage }}"
+      workspaces:
+        - {name: source, workspace: source}
+    - name: restart
+      runAfter: [build-image]
+      taskRef:
+        resolver: cluster
+        params:
+          - {name: kind, value: task}
+          - {name: name, value: openshift-client}
+          - {name: namespace, value: openshift-pipelines}
+      params:
+        - name: SCRIPT
+          value: |
+            # The first build may finish before Argo CD has created the workflow: then there
+            # is nothing to restart, the new pod pulls the image on its own.
+            if oc get deployment/$(params.workflow) -n {{ .Release.Namespace }} >/dev/null 2>&1; then
+              oc rollout restart deployment/$(params.workflow) -n {{ .Release.Namespace }}
+            else
+              echo "deployment $(params.workflow) not there yet; nothing to restart"
+            fi
+      workspaces:
+        - {name: manifest_dir, workspace: source}

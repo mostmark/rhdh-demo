@@ -1,0 +1,7 @@
+# Set by the ApplicationSet workflow-apps: id = repo name, image = the cluster registry
+# image the Pipeline workflow-build pushes.
+id: ""
+image: ""
+backstageName: developer-hub     # the Backstage CR: its PostgreSQL stores the workflow runs
+broker: default                  # Knative Broker in rhdh, for events between workflows
+workflowToken: rhdh-workflow-token   # Secret with WORKFLOWS_TOKEN (call Developer Hub)

@@ -94,6 +94,11 @@ spec:
             - {name: TEMPLATES_GROUP, value: {{ .Values.templates.group | quote }}}
             - {name: TEMPLATES_REPO, value: {{ .Values.templates.repo | quote }}}
             - {name: TEMPLATES_PATH, value: {{ .Values.templates.path | quote }}}
+            {{- if (.Values.components | default dict).orchestrator }}
+            # Orchestrator workflow repos (component orchestrator-workflows)
+            - {name: WORKFLOW_GROUP, value: {{ .Values.workflows.group | quote }}}
+            - {name: WORKFLOWS_PATH, value: {{ .Values.workflows.path | quote }}}
+            {{- end }}
           volumeMounts:
             - {name: scripts, mountPath: /seed}
             - {name: files, mountPath: /seed-files}

@@ -1,0 +1,25 @@
+# Builds this workflow's image (Pipeline workflow-build; also works with podman/docker).
+# Same two stages as the OpenShift Serverless Logic operator's builder, plus the extensions
+# the Orchestrator needs (persistence in Developer Hub's PostgreSQL, OpenAPI REST calls,
+# monitoring, jobs), as in the documented build.sh.
+ARG BUILDER_IMAGE=registry.redhat.io/openshift-serverless-1/logic-swf-builder-rhel9:1.39.0
+ARG RUNTIME_IMAGE=registry.access.redhat.com/ubi9/openjdk-17-runtime:1.24
+
+FROM ${BUILDER_IMAGE} AS builder
+ARG QUARKUS_EXTENSIONS="io.quarkiverse.openapi.generator:quarkus-openapi-generator,org.kie:kie-addons-quarkus-monitoring-sonataflow,org.kie:kogito-addons-quarkus-jobs-knative-eventing,org.kie:kie-addons-quarkus-persistence-jdbc,io.quarkus:quarkus-jdbc-postgresql,io.quarkus:quarkus-agroal"
+ARG MAVEN_ARGS_APPEND="-DmaxYamlCodePoints=35000000 -Dkogito.persistence.type=jdbc -Dquarkus.datasource.db-kind=postgresql -Dkogito.persistence.proto.marshaller=false"
+ENV QUARKUS_EXTENSIONS=${QUARKUS_EXTENSIONS} MAVEN_ARGS_APPEND=${MAVEN_ARGS_APPEND}
+COPY --chown=1001 src/ ./resources/
+RUN /home/kogito/launch/build-app.sh ./resources
+
+FROM ${RUNTIME_IMAGE}
+ENV LANG='en_US.UTF-8' LANGUAGE='en_US:en'
+COPY --from=builder --chown=185 /home/kogito/serverless-workflow-project/target/quarkus-app/lib/ /deployments/lib/
+COPY --from=builder --chown=185 /home/kogito/serverless-workflow-project/target/quarkus-app/*.jar /deployments/
+COPY --from=builder --chown=185 /home/kogito/serverless-workflow-project/target/quarkus-app/app/ /deployments/app/
+COPY --from=builder --chown=185 /home/kogito/serverless-workflow-project/target/quarkus-app/quarkus/ /deployments/quarkus/
+EXPOSE 8080
+USER 185
+ENV AB_JOLOKIA_OFF=""
+ENV JAVA_OPTS="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
+ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"

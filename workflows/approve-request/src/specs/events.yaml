@@ -1,0 +1,26 @@
+# Send a CloudEvent (binary mode: attributes as ce-* headers) to the Knative Broker in rhdh.
+openapi: 3.0.3
+info: {title: Knative Broker (rhdh/default), version: "1.0"}
+servers:
+  - url: http://broker-ingress.knative-eventing.svc.cluster.local/rhdh/default
+paths:
+  /:
+    post:
+      operationId: sendEvent
+      parameters:
+        - {name: ce-specversion, in: header, required: true, schema: {type: string}}
+        - {name: ce-id, in: header, required: true, schema: {type: string}}
+        - {name: ce-source, in: header, required: true, schema: {type: string}}
+        - {name: ce-type, in: header, required: true, schema: {type: string}}
+        - {name: ce-kogitoprocrefid, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision: {type: string}
+                comment: {type: string}
+      responses:
+        "202": {description: accepted}

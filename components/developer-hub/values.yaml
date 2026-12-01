@@ -5,3 +5,4 @@ gitlabDiscoveryGroup: development   # catalog-info.yaml files in this GitLab gro
 demoLayerRepo: demo/rhdh-demo-config  # GitLab repo of the demo layer (Tech Radar data: tech-radar.json there)
 components: {}                      # set by the root Application (feature toggles)
 adminUser: admin                    # set by the root Application: RBAC super user (the cluster admin)
+cliImage: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest

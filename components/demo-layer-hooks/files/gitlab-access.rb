@@ -10,6 +10,9 @@
 # Removes the Developer membership of people who left the organisation (only accounts
 # with a Keycloak identity; admins, bots and other roles are left alone). Never deletes
 # GitLab accounts.
+# If WORKFLOW_GROUP exists (Orchestrator on): the platform team (teams with "platform":
+# true, else the team named platform-team, as team_access.py) are Maintainers there, the
+# group of the Orchestrator workflow repositories.
 require 'securerandom'
 
 log = ->(msg) { puts "access: #{DRY_RUN ? '(dry run) ' : ''}#{msg}" }
@@ -95,3 +98,36 @@ group.all_projects.each do |project|
   end
 end
 log.call("#{wanted.size} people, #{group.members.where(access_level: dev).count} Developers in #{DEV_GROUP}")
+
+# ---- Orchestrator workflows: platform team -> Maintainer of WORKFLOW_GROUP
+wgroup = WORKFLOW_GROUP.to_s.empty? ? nil : Group.find_by_full_path(WORKFLOW_GROUP)
+if wgroup
+  teams = ORG['teams'] || []
+  platform = teams.select { |t| t['platform'] == true }
+  platform = teams.select { |t| t['name'] == 'platform-team' } if platform.empty?
+  maint = Gitlab::Access::MAINTAINER
+  pwanted = platform.flat_map { |t| t['members'] || [] }.map { |m| m['username'] }.uniq
+  pwanted.each do |name|
+    user = User.find_by_username(name)
+    next unless user
+    next if wgroup.max_member_access_for_user(user) >= maint
+    if DRY_RUN
+      log.call("would add #{name} as Maintainer of #{WORKFLOW_GROUP}")
+    else
+      wgroup.add_member(user, maint)
+      log.call("added #{name} as Maintainer of #{WORKFLOW_GROUP}")
+    end
+  end
+  wgroup.members.where(access_level: maint).includes(:user).each do |m|
+    u = m.user
+    next if u.nil? || u.admin? || u.bot? || pwanted.include?(u.username)
+    next unless u.identities.exists?(provider: 'openid_connect')
+    if DRY_RUN
+      log.call("would remove #{u.username} from #{WORKFLOW_GROUP}")
+    else
+      wgroup.members.find_by(user_id: u.id)&.destroy
+      log.call("removed #{u.username} from #{WORKFLOW_GROUP}")
+    end
+  end
+  log.call("#{pwanted.size} platform people, Maintainers of #{WORKFLOW_GROUP}")
+end

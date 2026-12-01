@@ -7,6 +7,7 @@ quay:
   skopeoImage: registry.redhat.io/rhel9/skopeo:latest
 gitlab:
   devGroup: development             # group the software templates create repositories in
+  workflowGroup: workflows          # Orchestrator workflow repos (platform team: Maintainers)
   cliImage: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
 teamAccess:
   platformGroup: rhdh-demo-platform-admins   # OpenShift group with the platform team (Argo CD: all demo apps)

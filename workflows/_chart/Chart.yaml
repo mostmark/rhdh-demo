@@ -1,0 +1,5 @@
+# Deploys this Orchestrator workflow: Argo CD (ApplicationSet workflow-apps) renders this
+# chart into rhdh. Generic: everything workflow-specific is in src/.
+apiVersion: v2
+name: workflow
+version: 1.0.0

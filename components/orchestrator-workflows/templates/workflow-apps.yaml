@@ -1,0 +1,69 @@
+# Deploying workflows: every repo in GitLab group workflows/ with a Chart.yaml becomes the
+# Argo CD Application workflow-<repo> (project workflows), which renders the repo's Helm
+# chart (SonataFlow, gitops profile, plus its ConfigMaps) into rhdh. The image comes from
+# the Pipeline workflow-build (workflow-builds.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: workflows
+  namespace: openshift-gitops
+spec:
+  description: Orchestrator workflows from the GitLab group {{ .Values.workflows.group }}
+  sourceRepos:
+    - "https://gitlab.{{ .Values.appsDomain }}/{{ .Values.workflows.group }}/*"
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: {{ .Release.Namespace }}}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: sonataflow.org, kind: SonataFlow}
+    - {group: "", kind: ConfigMap}
+  roles:
+    - name: platform-viewer
+      description: The platform team sees the workflow applications
+      policies:
+        - "p, proj:workflows:platform-viewer, applications, get, workflows/*, allow"
+      groups: [{{ .Values.workflows.platformGroup | quote }}]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: workflow-apps
+  namespace: openshift-gitops
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - scmProvider:
+        cloneProtocol: https
+        requeueAfterSeconds: 60
+        gitlab:
+          api: https://gitlab.{{ .Values.appsDomain }}/
+          group: {{ .Values.workflows.group | quote }}
+          includeSubgroups: false
+        filters:
+          - pathsExist: [Chart.yaml]
+            branchMatch: ^main$
+  template:
+    metadata:
+      name: {{ `'workflow-{{ .repository }}'` }}
+      labels:
+        rhdh-demo/source: workflow-apps
+        backstage.io/kubernetes-id: {{ `'{{ .repository }}'` }}
+      finalizers: [resources-finalizer.argocd.argoproj.io]
+    spec:
+      project: workflows
+      source:
+        repoURL: {{ `'{{ .url }}'` }}
+        targetRevision: main
+        path: .
+        helm:
+          valuesObject:
+            id: {{ `'{{ .repository }}'` }}
+            image: {{ `'image-registry.openshift-image-registry.svc:5000/` }}{{ .Values.workflows.buildNamespace }}{{ `/{{ .repository }}:latest'` }}
+            backstageName: {{ .Values.backstageName | quote }}
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: {{ .Release.Namespace }}
+      syncPolicy:
+        automated: {prune: true, selfHeal: true}
+        retry: {limit: 10, backoff: {duration: 30s, factor: 2, maxDuration: 5m}}

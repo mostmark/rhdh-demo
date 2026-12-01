@@ -1,0 +1,15 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: approve-request
+  title: Approve request (workflow)
+  description: Approve or reject a request that a workflow is waiting for.
+  annotations:
+    backstage.io/kubernetes-id: approve-request
+    gitlab.com/project-slug: workflows/approve-request
+    orchestrator.io/workflows: '["approve-request"]'
+  tags: [orchestrator, workflow]
+spec:
+  type: workflow
+  lifecycle: production
+  owner: group:default/platform-team

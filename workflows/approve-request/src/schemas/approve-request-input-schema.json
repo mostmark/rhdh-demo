@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Approve request",
+  "type": "object",
+  "required": ["requestId", "decision"],
+  "properties": {
+    "requestId": {
+      "title": "Request ID",
+      "description": "The ID from the notification (the run that waits for this decision)",
+      "type": "string",
+      "minLength": 36
+    },
+    "decision": {
+      "title": "Decision",
+      "type": "string",
+      "enum": ["approve", "reject"],
+      "default": "approve"
+    },
+    "comment": {
+      "title": "Comment",
+      "description": "Passed on to the requester",
+      "type": "string"
+    }
+  }
+}

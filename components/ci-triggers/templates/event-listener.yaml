@@ -210,6 +210,50 @@ spec:
                 accessModes: [ReadWriteOnce]
                 resources: {requests: {storage: 64Mi}}
 ---
+{{- if (.Values.components).orchestrator }}
+# Orchestrator workflows (GitLab group {{ .Values.workflowGroup }}): a push to main builds the
+# workflow image (Pipeline workflow-build in {{ .Values.workflowBuildNamespace }}, component
+# orchestrator-workflows).
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: workflow-build
+spec:
+  params:
+    - {name: repo}
+    - {name: git-url}
+    - {name: git-revision}
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: $(tt.params.repo)-build-
+        namespace: {{ .Values.workflowBuildNamespace }}
+        labels:
+          backstage.io/kubernetes-id: $(tt.params.repo)
+          rhdh-demo/workflow: $(tt.params.repo)
+      spec:
+        pipelineRef: {name: workflow-build}
+        params:
+          - {name: git-url, value: $(tt.params.git-url)}
+          - {name: git-revision, value: $(tt.params.git-revision)}
+          - {name: workflow, value: $(tt.params.repo)}
+        taskRunTemplate: {serviceAccountName: pipeline}
+        # the Maven build of the workflow runs inside buildah
+        taskRunSpecs:
+          - pipelineTaskName: build-image
+            stepSpecs:
+              - name: build
+                computeResources: {requests: {memory: 2Gi, cpu: 500m}, limits: {memory: 4Gi}}
+        timeouts: {pipeline: 30m}
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources: {requests: {storage: 1Gi}}
+---
+{{- end }}
 apiVersion: triggers.tekton.dev/v1beta1
 kind: EventListener
 metadata:
@@ -228,6 +272,19 @@ spec:
                 body.after != '0000000000000000000000000000000000000000'
       bindings: [{ref: gitlab-push}]
       template: {ref: service-ci}
+    {{- if (.Values.components).orchestrator }}
+    - name: workflow-build
+      interceptors:
+        - ref: {name: cel}
+          params:
+            - name: filter
+              value: >-
+                body.event_name == 'push' && body.ref == 'refs/heads/main' &&
+                body.project.path_with_namespace.startsWith('{{ .Values.workflowGroup }}/') &&
+                body.after != '0000000000000000000000000000000000000000'
+      bindings: [{ref: gitlab-push}]
+      template: {ref: workflow-build}
+    {{- end }}
     - name: tag-promote
       interceptors:
         - ref: {name: cel}

@@ -41,6 +41,19 @@ data:
       baseUrl: https://{{ $host }}
       cors:
         origin: https://{{ $host }}
+      {{- if (.Values.components).orchestrator }}
+      # Orchestrator workflows call Developer Hub with this token (Secret rhdh-workflow-token):
+      # send notifications, read the catalog. Nothing else.
+      auth:
+        externalAccess:
+          - type: static
+            options:
+              token: ${WORKFLOWS_TOKEN}
+              subject: orchestrator-workflows
+            accessRestrictions:
+              - plugin: notifications
+              - plugin: catalog
+      {{- end }}
     auth:
       environment: production
       session:
@@ -100,6 +113,17 @@ data:
           # The platform's software templates (GitLab repo platform/software-templates,
           # seeded from this repository) for every demo. A provider rather than
           # catalog.locations, because the demo layer's catalog.locations array replaces this file's.
+          {{- if (.Values.components).orchestrator }}
+          # Orchestrator workflow repos (GitLab group workflows): their catalog-info.yaml
+          # (the workflow's component and its software template)
+          workflows:
+            host: gitlab.{{ .Values.appsDomain }}
+            group: workflows
+            entityFilename: catalog-info.yaml
+            schedule:
+              frequency: {minutes: 2}
+              timeout: {minutes: 2}
+          {{- end }}
           platformTemplates:
             host: gitlab.{{ .Values.appsDomain }}
             group: platform

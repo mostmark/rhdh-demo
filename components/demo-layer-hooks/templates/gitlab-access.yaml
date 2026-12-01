@@ -73,6 +73,9 @@ spec:
           command: [/bin/bash, /script/gitlab-access.sh]
           env:
             - {name: DEV_GROUP, value: {{ .Values.gitlab.devGroup | quote }}}
+            {{- if (.Values.components).orchestrator }}
+            - {name: WORKFLOW_GROUP, value: {{ .Values.gitlab.workflowGroup | quote }}}
+            {{- end }}
           volumeMounts: [{name: script, mountPath: /script}]
           resources:
             requests: {cpu: 10m, memory: 32Mi}

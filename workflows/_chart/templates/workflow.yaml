@@ -1,0 +1,99 @@
+{{- /*
+The workflow as the SonataFlow operator wants it (gitops profile: the operator only deploys
+the prebuilt image), rendered from the files in src/ so they stay the single source:
+  src/<id>.sw.yaml        the workflow definition (its id must be the repo name)
+  src/application.properties
+  src/schemas/*           JSON schemas (dataInputSchema: the run form in Developer Hub)
+  src/specs/*             OpenAPI specs of the REST services the workflow calls
+Events: the workflow's consumed events get Triggers on the Broker (spec.sources), produced
+events go to the Broker (spec.sink).
+*/ -}}
+{{- $id := required "id (the repo name) is required" .Values.id }}
+{{- $file := printf "src/%s.sw.yaml" $id }}
+{{- $raw := .Files.Get $file }}
+{{- if not $raw }}{{ fail (printf "%s not found: the workflow file must be named after the repo" $file) }}{{ end }}
+{{- $flow := fromYaml $raw }}
+{{- if hasKey $flow "Error" }}{{ fail (printf "%s: %s" $file $flow.Error) }}{{ end }}
+{{- if ne (toString $flow.id) $id }}{{ fail (printf "%s: id is %q, must be the repo name %q" $file $flow.id $id) }}{{ end }}
+{{- $labels := dict "app" $id "app.kubernetes.io/name" $id "app.kubernetes.io/component" "serverless-workflow" "sonataflow.org/workflow-app" $id }}
+{{- $dirs := list }}
+{{- range $dir := list "schemas" "specs" }}
+{{- if $.Files.Glob (printf "src/%s/*" $dir) }}{{ $dirs = append $dirs $dir }}{{ end }}
+{{- end }}
+{{- $consumed := list }}
+{{- $produced := false }}
+{{- range ($flow.events | default list) }}
+{{- if eq (.kind | default "consumed") "consumed" }}{{ $consumed = append $consumed .type }}{{ else }}{{ $produced = true }}{{ end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $id }}-props
+  labels: {{ toYaml $labels | nindent 4 }}
+data:
+  application.properties: |
+{{ .Files.Get "src/application.properties" | default "" | indent 4 }}
+{{- range $dir := $dirs }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $id }}-{{ $dir }}
+  labels: {{ toYaml $labels | nindent 4 }}
+data:
+{{- range $path, $_ := $.Files.Glob (printf "src/%s/*" $dir) }}
+  {{ base $path }}: |
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+{{- end }}
+---
+apiVersion: sonataflow.org/v1alpha08
+kind: SonataFlow
+metadata:
+  name: {{ $id }}
+  labels: {{ toYaml $labels | nindent 4 }}
+  annotations:
+    sonataflow.org/description: {{ $flow.description | default $flow.name | default $id | quote }}
+    sonataflow.org/version: {{ $flow.version | default "1.0" | toString | quote }}
+    sonataflow.org/expressionLang: {{ $flow.expressionLang | default "jq" | quote }}
+    sonataflow.org/profile: gitops
+spec:
+  flow: {{ omit $flow "id" "name" "description" "version" "specVersion" "expressionLang" | toYaml | nindent 4 }}
+  podTemplate:
+    container:
+      image: {{ required "image is required" .Values.image }}
+      imagePullPolicy: Always
+      env:
+        # WORKFLOWS_TOKEN: call Developer Hub (notifications, catalog); see src/application.properties
+        - name: WORKFLOWS_TOKEN
+          valueFrom: {secretKeyRef: {name: {{ .Values.workflowToken }}, key: WORKFLOWS_TOKEN, optional: true}}
+  {{- if $dirs }}
+  resources:
+    configMaps:
+      {{- range $dir := $dirs }}
+      - configMap: {name: {{ $id }}-{{ $dir }}}
+        workflowPath: {{ $dir }}
+      {{- end }}
+  {{- end }}
+  {{- if $produced }}
+  sink:
+    ref: {apiVersion: eventing.knative.dev/v1, kind: Broker, name: {{ .Values.broker }}, namespace: {{ .Release.Namespace }}}
+  {{- end }}
+  {{- if $consumed }}
+  sources:
+    {{- range $type := $consumed }}
+    - eventType: {{ $type | quote }}
+      ref: {apiVersion: eventing.knative.dev/v1, kind: Broker, name: {{ $.Values.broker }}, namespace: {{ $.Release.Namespace }}}
+    {{- end }}
+  {{- end }}
+  persistence:
+    postgresql:
+      secretRef:
+        name: backstage-psql-secret-{{ .Values.backstageName }}
+        userKey: POSTGRES_USER
+        passwordKey: POSTGRES_PASSWORD
+      serviceRef:
+        name: backstage-psql-{{ .Values.backstageName }}
+        port: 5432
+        databaseName: backstage_plugin_orchestrator
+        databaseSchema: {{ $id | replace "-" "_" }}

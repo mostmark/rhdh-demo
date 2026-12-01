@@ -5,3 +5,15 @@ backstageName: developer-hub         # the Backstage CR: its PostgreSQL holds th
 # the newest prebuilt image is tagged osl_1_38 (no osl_1_39 build yet).
 greeting:
   image: quay.io/orchestrator/serverless-workflow-greeting@sha256:2b07223ff8bd362516c8f0531a89b5e809df6bf84618dfccee1be2965b24d83a
+# Workflows built on the cluster: one GitLab repo each in group <group>, built by the
+# Pipeline workflow-build in <buildNamespace>, deployed by the ApplicationSet workflow-apps.
+workflows:
+  group: workflows
+  buildNamespace: rhdh-workflows
+  # same builder the Serverless Logic operator uses (ConfigMap logic-operator-builder-config)
+  builder:
+    image: registry.redhat.io/openshift-serverless-1/logic-swf-builder-rhel9
+    tag: "1.39.0"
+  runtimeImage: registry.access.redhat.com/ubi9/openjdk-17-runtime:1.24
+  broker: default
+  platformGroup: rhdh-demo-platform-admins   # OpenShift group: sees the workflow apps in Argo CD

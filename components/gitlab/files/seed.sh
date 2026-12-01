@@ -20,10 +20,15 @@ fi
 # The platform software templates: fetch the synced platform commit inside the GitLab pod
 # (it has git and reaches the internet); seed.rb copies TEMPLATES_PATH from there.
 templates_src=""
+workflows_src=""
 if [ -n "${PLATFORM_REPO:-}" ] && [ -n "${PLATFORM_REVISION:-}" ]; then
   if oc exec -n gitlab deploy/gitlab -- bash -c "rm -rf /tmp/rhdh-demo-platform && git init -q /tmp/rhdh-demo-platform && cd /tmp/rhdh-demo-platform && git fetch -q --depth 1 '${PLATFORM_REPO}' '${PLATFORM_REVISION}' && git checkout -q FETCH_HEAD && test -d '${TEMPLATES_PATH}'"; then
     templates_src="/tmp/rhdh-demo-platform/${TEMPLATES_PATH}"
     echo "fetched ${PLATFORM_REVISION} of the platform repo for the software templates"
+    # platform workflows (only with the Orchestrator: WORKFLOW_GROUP set)
+    if [ -n "${WORKFLOW_GROUP:-}" ] && oc exec -n gitlab deploy/gitlab -- test -d "/tmp/rhdh-demo-platform/${WORKFLOWS_PATH:-workflows}"; then
+      workflows_src="/tmp/rhdh-demo-platform/${WORKFLOWS_PATH:-workflows}"
+    fi
   else
     echo "WARNING: could not fetch ${PLATFORM_REPO} @ ${PLATFORM_REVISION}; software templates not updated"
   fi
@@ -47,6 +52,8 @@ out="$({
   echo "TEMPLATES_GROUP = '${TEMPLATES_GROUP:-platform}'"
   echo "TEMPLATES_REPO = '${TEMPLATES_REPO:-software-templates}'"
   echo "TEMPLATES_REVISION = '${PLATFORM_REVISION:-}'"
+  echo "WORKFLOW_GROUP = '${WORKFLOW_GROUP:-}'"
+  echo "WORKFLOWS_SRC = '${workflows_src}'"
   echo "CURRENT_HOOKS_TOKEN = Base64.decode64('$(printf %s "$hooks_token" | base64 -w0)')"
   echo "FILES = {}"
   for f in /seed-files/*; do
