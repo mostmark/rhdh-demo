@@ -29,6 +29,14 @@ data:
   app-config-base.yaml: |
     app:
       baseUrl: https://{{ $host }}
+      # RHDH 2.1 ships two home pages, each with a "Home" sidebar entry: the upstream
+      # Backstage home plugin built into the app (page:home, which the image's
+      # app-config.yaml enables) and RHDH's homepage plugin (page:homepage at /, with the
+      # persona-based widgets). Keep RHDH's. This list replaces the image's app.extensions
+      # (config arrays don't merge), so its search-bar override is repeated here.
+      extensions:
+        - page:home: false
+        - home-page-widget:search/search-bar: false
     backend:
       baseUrl: https://{{ $host }}
       cors:
