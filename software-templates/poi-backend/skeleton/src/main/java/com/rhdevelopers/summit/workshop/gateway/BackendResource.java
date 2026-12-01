@@ -1,15 +1,16 @@
 package com.rhdevelopers.summit.workshop.gateway;
 
-import javax.annotation.PostConstruct;
-import javax.ws.rs.GET;
-import javax.ws.rs.Path;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import tools.jackson.core.JacksonException;
 
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import jakarta.annotation.PostConstruct;
 
 import io.quarkus.logging.Log;
 
@@ -20,7 +21,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 @Path("/ws")
 public class BackendResource {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = new JsonMapper();
 
     @ConfigProperty(name = "poi.backend.resource.info")
     String poiBackendResourceInfo;
@@ -40,7 +41,7 @@ public class BackendResource {
     void initBackend() {
         try {
             backend = OBJECT_MAPPER.readValue(poiBackendResourceInfo,Backend.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             Log.error("error parsing configured backend info from configuration");
             Log.error(e.getMessage());
         }

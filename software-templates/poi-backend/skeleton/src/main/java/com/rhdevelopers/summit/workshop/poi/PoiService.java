@@ -8,15 +8,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.annotation.PostConstruct;
-import javax.enterprise.context.ApplicationScoped;
-import javax.inject.Inject;
-import javax.transaction.Transactional;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;
@@ -24,7 +25,7 @@ import io.quarkus.runtime.Startup;
 @Startup
 public class PoiService {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = new JsonMapper();
 
     @ConfigProperty(name = "poi.parks.file")
     String poiParksFile;
@@ -60,7 +61,7 @@ public class PoiService {
                             return PoiEntity.fromPoiRecord(
                                     OBJECT_MAPPER.readValue(l, PoiRecord.class),
                                     "park");
-                        } catch (JsonProcessingException e) {
+                        } catch (JacksonException e) {
                             throw new RuntimeException("failed to parse parks data", e);
                         }
                     })

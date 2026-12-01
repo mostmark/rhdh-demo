@@ -3,19 +3,20 @@ package com.rhdevelopers.summit.workshop;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import javax.enterprise.context.ApplicationScoped;
-import javax.websocket.EncodeException;
-import javax.websocket.Encoder;
-import javax.websocket.EndpointConfig;
-import javax.websocket.OnClose;
-import javax.websocket.OnError;
-import javax.websocket.OnMessage;
-import javax.websocket.OnOpen;
-import javax.websocket.Session;
-import javax.websocket.server.ServerEndpoint;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.websocket.EncodeException;
+import jakarta.websocket.Encoder;
+import jakarta.websocket.EndpointConfig;
+import jakarta.websocket.OnClose;
+import jakarta.websocket.OnError;
+import jakarta.websocket.OnMessage;
+import jakarta.websocket.OnOpen;
+import jakarta.websocket.Session;
+import jakarta.websocket.server.ServerEndpoint;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rhdevelopers.summit.workshop.BackendRegistry.RegistryEventType;
 
 import io.quarkus.logging.Log;
@@ -37,7 +38,7 @@ public class WsServerEndpoint {
 	
 	public static class BackendChangeEventEncoder implements Encoder.Text<BackendChangeEvent> {
 
-		private static ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+		private static ObjectMapper OBJECT_MAPPER = new JsonMapper();
 
 		@Override
 		public void init(EndpointConfig config) { }
@@ -49,7 +50,7 @@ public class WsServerEndpoint {
 		public String encode(BackendChangeEvent object) throws EncodeException {
 			try {
 				return OBJECT_MAPPER.writeValueAsString(object);
-			} catch (JsonProcessingException e) {
+			} catch (JacksonException e) {
 				Log.errorv("failed to encode BackendChangeEvent: {0}",e.getMessage());
 			}
 			return null;

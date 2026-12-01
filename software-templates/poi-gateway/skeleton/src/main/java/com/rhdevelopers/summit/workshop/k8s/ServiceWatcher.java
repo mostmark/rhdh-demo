@@ -1,6 +1,6 @@
 package com.rhdevelopers.summit.workshop.k8s;
 
-import javax.inject.Singleton;
+import jakarta.inject.Singleton;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
