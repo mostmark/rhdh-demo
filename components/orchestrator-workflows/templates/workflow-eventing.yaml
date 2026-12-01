@@ -8,3 +8,20 @@ kind: Broker
 metadata:
   name: {{ .Values.workflows.broker }}
   namespace: {{ .Release.Namespace }}
+---
+# The RHDH operator's NetworkPolicies let workflow pods reach DNS, HTTPS, PostgreSQL and
+# Developer Hub, and let knative-eventing deliver to them, but not send to the Broker
+# (broker-ingress in knative-eventing, port 8080 behind the Service's 80).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rhdh-demo-allow-sonataflow-to-broker-egress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/managed-by: sonataflow-operator}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: knative-eventing}
