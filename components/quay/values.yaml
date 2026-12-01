@@ -22,9 +22,9 @@ clair:
   # scores); enough for the demo's UBI-based images. The Clair default (all distributions)
   # needs far more time and database space. Unknown set names are silently ignored.
   updaters: rhel-vex osv clair.cvss
-  # Processing the Red Hat VEX data (first load, then each 6-hour update) needs more than
-  # 3Gi: Clair was OOMKilled in a loop at 3Gi and never finished the load.
-  memoryLimit: 8Gi
+  # Processing the Red Hat VEX data (first load, then each 6-hour update) peaked at ~8Gi:
+  # at 3Gi Clair was OOMKilled in a loop and never finished the load. 12Gi for headroom.
+  memoryLimit: 12Gi
 # OAuth application whose 10-year token (Secret quay-admin, key token) the demo layer's
 # Quay hook uses to create organizations and repositories and push images.
 automation:

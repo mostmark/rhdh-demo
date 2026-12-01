@@ -198,9 +198,9 @@ seed commits; after your first commit the repo is yours.
   controller, so whoever can push to `demo/rhdh-demo-config` can change anything on the
   cluster. Keep that repo's write access to the people running the demo.
 - Quay is demo-grade: one pod, images on a PVC, new repositories public. Clair's first
-  load of the Red Hat VEX data is CPU-bound and takes well over an hour on a fresh cluster
-  (later updates are incremental); until then scans of UBI-based images show no
-  vulnerabilities. Start the cluster early before a demo that shows scan results. Its admin credentials and an API token stay in
+  load of the Red Hat VEX data (a ~2.8 GB download, ~8 GiB of memory while processing)
+  takes about 20 minutes after Clair starts; until then scans of UBI-based images show no
+  vulnerabilities. Images scanned earlier are re-checked once the data is in. Its admin credentials and an API token stay in
   Secret `quay/quay-admin`; the Quay sync Job uses them, Developer Hub doesn't get a
   token. The token belongs to the OAuth application `rhdh-demo-automation` in
   organization `platform` (10 years; repository and organization admin scopes, user
