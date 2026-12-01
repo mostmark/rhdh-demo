@@ -13,3 +13,4 @@ spec:
     - ./poi-backend/template.yaml
     - ./poi-gateway/template.yaml
     - ./poi-map/template.yaml
+    - ./orchestrator-greeting/template.yaml

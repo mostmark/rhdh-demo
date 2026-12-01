@@ -9,6 +9,7 @@ only seed commits. Developer Hub discovers `catalog-info.yaml` there.
 |---|---|
 | `quarkus-service`: *Quarkus Service with ArgoCD and a Tekton Pipeline* | `development/<name>` (Quarkus app) and `development/<name>-gitops`; Argo CD apps `<name>-build`, `-dev`, `-preprod`, `-prod`. Push to `main` → build + dev; tag `v1.0` → preprod; release of that tag → prod (preprod and prod empty until promoted) |
 | `poi-backend`, `poi-gateway`, `poi-map`: the points-of-interest workshop | A Quarkus backend (national parks), a Quarkus gateway (REST + WebSocket) and an Angular map, all three in one workshop space `demo-<space>`; each push to `main` builds and deploys |
+| `orchestrator-greeting`: *Run the Greeting workflow* | Nothing in Git: runs the Orchestrator's sample workflow `greeting` (action `orchestrator:workflow:run`) for a component picked in the form; the run shows on that component's *Workflows* tab. Needs the `orchestrator` component (on by default) |
 
 How they run on this platform:
 - Every `-gitops` repo has `environments/*.yaml`; the Argo CD ApplicationSet `gitops-envs`

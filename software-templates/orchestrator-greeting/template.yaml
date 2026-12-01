@@ -1,0 +1,56 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: orchestrator-greeting
+  title: Run the Greeting workflow
+  description: >-
+    Run the Orchestrator's Greeting workflow (a serverless workflow on OpenShift Serverless
+    Logic) for a component you pick. Shows how a software template hands work to a
+    workflow: the run is linked to the component and appears on its Workflows tab.
+  tags:
+    - orchestrator
+    - workflow
+spec:
+  owner: group:default/platform-team
+  type: workflow
+  parameters:
+    - title: Choose the component
+      required: [targetEntity]
+      properties:
+        targetEntity:
+          title: Component
+          type: string
+          description: The component this workflow run belongs to; its Workflows tab lists the run.
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Component
+    - title: Workflow input
+      required: [language]
+      properties:
+        # same field as the workflow's input schema (greeting.sw.input-schema.json)
+        language:
+          title: Language
+          type: string
+          description: Language to greet in
+          enum: [English, Spanish]
+          default: English
+  steps:
+    - id: runWorkflow
+      name: Run the Greeting workflow
+      action: orchestrator:workflow:run
+      input:
+        workflow_id: greeting
+        target_entity: ${{ parameters.targetEntity }}
+        parameters:
+          language: ${{ parameters.language }}
+  output:
+    links:
+      - title: Open the workflow run
+        icon: dashboard
+        url: ${{ steps.runWorkflow.output.instanceUrl }}
+      - title: Open the component's Workflows tab
+        icon: catalog
+        url: ${{ steps.runWorkflow.output.catalogEntityUrl }}
+      - title: All workflows
+        url: ${{ steps.runWorkflow.output.orchestratorWorkflowsUrl }}
