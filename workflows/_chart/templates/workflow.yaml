@@ -31,8 +31,13 @@ metadata:
   name: {{ $id }}-props
   labels: {{ toYaml $labels | nindent 4 }}
 data:
+  {{- $props := .Files.Get "src/application.properties" | default "" }}
   application.properties: |
-{{ .Files.Get "src/application.properties" | default "" | indent 4 }}
+{{ $props | indent 4 }}
+    {{- if not (contains "quarkus.datasource.jdbc.max-size" $props) }}
+    # (chart default) Developer Hub's PostgreSQL is shared: keep the pool small
+    quarkus.datasource.jdbc.max-size=5
+    {{- end }}
 {{- range $dir := $dirs }}
 ---
 apiVersion: v1

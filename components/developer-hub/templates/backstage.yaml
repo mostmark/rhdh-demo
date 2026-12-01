@@ -44,6 +44,12 @@ spec:
   deployment:
     patch:
       spec:
+        # One Developer Hub pod at a time: a rolling update runs two, and with the
+        # Orchestrator's Data Index, jobs service and workflows also on the same PostgreSQL
+        # (max_connections 100) the new pod runs out of connections and never gets ready.
+        strategy:
+          type: Recreate
+          rollingUpdate: null
         template:
           spec:
             volumes:
