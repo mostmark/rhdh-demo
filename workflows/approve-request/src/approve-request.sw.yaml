@@ -26,11 +26,12 @@ states:
       - name: sendDecision
         functionRef:
           refName: sendDecision
+          # arguments are jq: literals as jq strings ("1.0" would become a number)
           arguments:
-            ce-specversion: "1.0"
+            ce-specversion: '"1.0"'
             ce-id: $WORKFLOW.instanceId
-            ce-source: approve-request
-            ce-type: rhdh.approval.decision
+            ce-source: '"approve-request"'
+            ce-type: '"rhdh.approval.decision"'
             ce-kogitoprocrefid: .requestId
             decision: .decision
             comment: .comment // ""
