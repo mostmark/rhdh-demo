@@ -12,6 +12,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.annotation.PostConstruct;
 
 @ApplicationScoped
@@ -61,6 +62,10 @@ public class BackendRegistry {
                                         Log.debugv("trying to auto-register parks backend {0} @ endpoint {1}",identifier,parksBackendEndpoint);
                                         return restClient.getInfo();
                                     })
+                                    // the REST client call blocks: never on an event-loop thread (this bean
+                                    // is often created there, by the first WebSocket connection)
+                                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                                    .onFailure().invoke(f -> Log.debugv("parks backend not available yet: {0}", f.toString()))
                                     .onFailure().retry()
                                     .withBackOff(Duration.ofSeconds(2),Duration.ofSeconds(4))
                                     .indefinitely();
