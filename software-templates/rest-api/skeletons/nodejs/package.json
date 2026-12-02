@@ -1,7 +1,7 @@
 {
   "name": "${{values.component_id}}",
   "version": "1.0.0",
-  "description": ${{values.description | dump}},
+  "description": ${{ (values.description or "") | dump }},
   "private": true,
   "type": "module",
   "main": "src/server.js",

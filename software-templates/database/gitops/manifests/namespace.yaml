@@ -5,6 +5,6 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
     openshift.io/display-name: ${{ (values.component_id + ' (database)') | dump }}
-    openshift.io/description: ${{ values.description | dump }}
+    openshift.io/description: ${{ (values.description or "") | dump }}
   labels:
     rhdh-demo/owner: ${{ values.owner_name }}
