@@ -9,6 +9,7 @@
 
 - name: Apply the app's resources
   kubernetes.core.k8s:
+    kubeconfig: "{{ web_app_kubeconfig }}"
     state: "{{ web_app_state }}"
     namespace: "{{ web_app_namespace }}"
     template: "{{ item }}"
@@ -22,6 +23,7 @@
 
 - name: Read the app's route
   kubernetes.core.k8s_info:
+    kubeconfig: "{{ web_app_kubeconfig }}"
     api_version: route.openshift.io/v1
     kind: Route
     name: "{{ web_app_name }}"

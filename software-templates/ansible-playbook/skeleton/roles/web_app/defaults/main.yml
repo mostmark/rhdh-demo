@@ -6,6 +6,9 @@ web_app_name: sample-app
 # component's Kubernetes and Topology tabs
 web_app_component: "{{ web_app_name }}"
 web_app_namespace: ""
+# Your OpenShift login (oc login, or the one Dev Spaces puts in the workspace). Named
+# explicitly: without it, kubernetes.core prefers the pod's service account in a workspace.
+web_app_kubeconfig: "{{ lookup('ansible.builtin.env', 'KUBECONFIG') | default(lookup('ansible.builtin.env', 'HOME') ~ '/.kube/config', true) }}"
 web_app_message: Hello from Ansible
 web_app_replicas: 1
 web_app_image: registry.access.redhat.com/ubi9/httpd-24:latest
