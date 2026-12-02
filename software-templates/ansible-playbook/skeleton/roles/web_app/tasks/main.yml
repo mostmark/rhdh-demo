@@ -19,7 +19,39 @@
     - configmap.yaml.j2
     - deployment.yaml.j2
     - service.yaml.j2
-    - route.yaml.j2
+
+# In a Dev Spaces project you may create and delete routes, but not change them. The
+# route never changes, so it is created once and left alone on later runs.
+- name: Look for the app's route
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ web_app_kubeconfig }}"
+    api_version: route.openshift.io/v1
+    kind: Route
+    name: "{{ web_app_name }}"
+    namespace: "{{ web_app_namespace }}"
+  register: web_app_route_found
+
+- name: Create the app's route
+  kubernetes.core.k8s:
+    kubeconfig: "{{ web_app_kubeconfig }}"
+    state: present
+    namespace: "{{ web_app_namespace }}"
+    template: route.yaml.j2
+  when:
+    - web_app_state == 'present'
+    - web_app_route_found.resources | length == 0
+
+- name: Remove the app's route
+  kubernetes.core.k8s:
+    kubeconfig: "{{ web_app_kubeconfig }}"
+    state: absent
+    api_version: route.openshift.io/v1
+    kind: Route
+    name: "{{ web_app_name }}"
+    namespace: "{{ web_app_namespace }}"
+  when:
+    - web_app_state == 'absent'
+    - web_app_route_found.resources | length > 0
 
 - name: Read the app's route
   kubernetes.core.k8s_info:
