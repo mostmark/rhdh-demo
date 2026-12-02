@@ -23,13 +23,13 @@ data:
         {"name": "platform-team", "displayName": "Platform Team",
          "description": "Runs the platform and the developer portal",
          "members": [
-           {"username": "platform1", "firstName": "Pat", "lastName": "Platform", "email": "platform1@demo.example"}
+           {"username": "pat.platform", "firstName": "Pat", "lastName": "Platform", "email": "pat.platform@demo.example"}
          ]},
         {"name": "app-team", "displayName": "App Team",
          "description": "Builds the sample services",
          "members": [
-           {"username": "developer1", "firstName": "Dana", "lastName": "Developer", "email": "developer1@demo.example"},
-           {"username": "developer2", "firstName": "Devon", "lastName": "Coder", "email": "developer2@demo.example"}
+           {"username": "dana.developer", "firstName": "Dana", "lastName": "Developer", "email": "dana.developer@demo.example"},
+           {"username": "devon.coder", "firstName": "Devon", "lastName": "Coder", "email": "devon.coder@demo.example"}
          ]}
       ]
     }
