@@ -22,7 +22,20 @@ in the OpenShift project **${{ values.namespace }}**, deployed by Argo CD from t
 The password isn't in Git: on the first sync the job in `manifests/credentials.yaml` creates
 the Secret `${{ values.component_id }}-credentials` with a random password and never changes
 it. Keys: `database-name`, `database-user`, `database-password`, `database-root-password`,
-`host`, `port` and `uri`. Applications in the cluster read them from that Secret, e.g.:
+`host`, `port` and `uri`.
+
+The team **${{ values.owner_name }}** is admin of the project, so its members can read the
+Secret:
+
+- **OpenShift console:** [Secret ${{ values.component_id }}-credentials](https://console-openshift-console.__APPS_DOMAIN__/k8s/ns/${{ values.namespace }}/secrets/${{ values.component_id }}-credentials)
+  → *Reveal values* (or: project **${{ values.namespace }}** → *Workloads* → *Secrets*).
+- **Command line:**
+
+```shell
+oc get secret ${{ values.component_id }}-credentials -n ${{ values.namespace }} -o jsonpath='{.data.database-password}' | base64 -d
+```
+
+Applications in the cluster read the values from that Secret, e.g.:
 
 ```yaml
 env:
@@ -31,13 +44,10 @@ env:
       secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-password}
 ```
 
-Read the password yourself (if you may read Secrets in the project):
-
-```shell
-oc get secret ${{ values.component_id }}-credentials -n ${{ values.namespace }} -o jsonpath='{.data.database-password}' | base64 -d
-```
-
 ## Connect
+
+A SQL shell in the database pod (as **${{ values.owner_name }}**; the pod has the credentials in
+its environment):
 
 ```shell
 {%- if values.db_type == 'postgresql' %}
@@ -52,7 +62,8 @@ oc rsh -n ${{ values.namespace }} deploy/${{ values.component_id }} sh -c 'MYSQL
 | Path | What |
 |---|---|
 | `environments/database.yaml` | Tells the platform's Argo CD which application to create and where |
-| `manifests/` | Namespace, credentials job, PersistentVolumeClaim, Deployment, Service |
+| `manifests/` | Namespace, the team's admin role, credentials job, PersistentVolumeClaim, Deployment, Service |
+| `docs/`, `mkdocs.yaml` | This page as TechDocs in Developer Hub (`docs/index.md` is generated from this README) |
 | `catalog-info.yaml` | The database as a `Resource` in Developer Hub |
 
 Deleting the Argo CD application deletes the project, including the data.

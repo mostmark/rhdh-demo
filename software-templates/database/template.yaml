@@ -99,6 +99,22 @@ spec:
           storage: ${{ parameters.storage }}
           namespace: demo-${{ parameters.component_id }}
 
+    - id: docs
+      name: Generate the TechDocs page
+      action: fetch:template:file
+      input:
+        url: ./gitops/README.md
+        targetPath: ./gitops/docs/index.md
+        values:
+          component_id: ${{ parameters.component_id }}
+          description: ${{ parameters.description }}
+          owner_name: ${{ parameters.owner | parseEntityRef | pick('name') }}
+          db_type: ${{ parameters.db_type }}
+          database_name: ${{ parameters.database_name }}
+          database_user: ${{ parameters.database_user }}
+          storage: ${{ parameters.storage }}
+          namespace: demo-${{ parameters.component_id }}
+
     - id: publish
       name: Publish the GitOps repository
       action: publish:gitlab
@@ -126,6 +142,9 @@ spec:
       - title: Argo CD application
         icon: dashboard
         url: https://openshift-gitops-server-openshift-gitops.__APPS_DOMAIN__/applications/openshift-gitops/${{ parameters.component_id }}-database
+      - title: Credentials (OpenShift console)
+        icon: kind:resource
+        url: https://console-openshift-console.__APPS_DOMAIN__/k8s/ns/demo-${{ parameters.component_id }}/secrets/${{ parameters.component_id }}-credentials
       - title: Open database in catalog
         icon: catalog
         entityRef: ${{ steps.register.output.entityRef }}
@@ -138,6 +157,10 @@ spec:
           **${{ parameters.component_id }}-credentials** (keys `database-name`, `database-user`,
           `database-password`, `host`, `port`, `uri`). Applications in the cluster connect to
           `${{ parameters.component_id }}.demo-${{ parameters.component_id }}.svc`.
+
+          The team **${{ parameters.owner | parseEntityRef | pick('name') }}** is admin of the
+          project: open the Secret with the *Credentials* link above and choose *Reveal values*.
+          The database's **TechDocs** tab in the catalog explains how to connect.
 
           Change the database by changing the manifests in the GitOps repository; Argo CD applies
           every push to `main`.

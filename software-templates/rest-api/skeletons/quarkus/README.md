@@ -3,7 +3,7 @@
 ${{values.description}}
 
 A REST API built with **Quarkus 4 (Java 21)**. It manages *items* (`id`, `name`, `description`), kept in
-memory, so they are gone after a restart. The contract is in [`openapi.yaml`](openapi.yaml);
+memory, so they are gone after a restart. The contract is in `openapi.yaml`;
 Developer Hub shows it on the API's *Definition* tab.
 
 | Method | Path | |
@@ -20,7 +20,8 @@ In dev mode, Quarkus also serves the Dev UI at `/q/dev-ui`, the generated OpenAP
 
 ## In OpenShift Dev Spaces
 
-Open the workspace from the component's *OpenShift Dev Spaces* link in Developer Hub. Then
+Open the workspace from the component's *OpenShift Dev Spaces* link in Developer Hub, or
+[here](https://devspaces.__APPS_DOMAIN__/#https://gitlab.__APPS_DOMAIN__/development/${{values.component_id}}). Then
 *Terminal → Run Task… → devfile* and pick **2. Run the API**. Dev Spaces offers to open the
 endpoint `api` (port 8080) in the browser; it opens on `/api/items`. Try it from a second
 terminal:

@@ -12,6 +12,7 @@ metadata:
     backstage.io/kubernetes-namespace: ${{ values.namespace }}
     argocd/app-name: ${{ values.component_id }}-database
     gitlab.com/project-slug: development/${{ values.component_id }}-gitops
+    backstage.io/techdocs-ref: dir:.
   tags:
     - database
     - ${{ values.db_type }}
@@ -23,6 +24,9 @@ metadata:
     - url: https://console-openshift-console.__APPS_DOMAIN__/topology/ns/${{ values.namespace }}
       title: OpenShift project ${{ values.namespace }}
       icon: web
+    - url: https://console-openshift-console.__APPS_DOMAIN__/k8s/ns/${{ values.namespace }}/secrets/${{ values.component_id }}-credentials
+      title: Credentials (Secret ${{ values.component_id }}-credentials)
+      icon: kind:resource
 spec:
   type: database
   owner: ${{ values.owner | dump }}

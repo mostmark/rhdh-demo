@@ -73,6 +73,20 @@ spec:
           owner_name: ${{ parameters.owner | parseEntityRef | pick('name') }}
           size: ${{ parameters.size }}
 
+    - id: docs
+      name: Generate the TechDocs page
+      action: fetch:template:file
+      input:
+        url: ./gitops/README.md
+        targetPath: ./gitops/docs/index.md
+        values:
+          project_name: ${{ parameters.project_name }}
+          namespace: demo-${{ parameters.project_name }}
+          display_name: ${{ parameters.display_name or parameters.project_name }}
+          description: ${{ parameters.description }}
+          owner_name: ${{ parameters.owner | parseEntityRef | pick('name') }}
+          size: ${{ parameters.size }}
+
     - id: publish
       name: Publish the GitOps repository
       action: publish:gitlab

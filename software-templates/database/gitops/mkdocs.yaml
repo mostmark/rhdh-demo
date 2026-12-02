@@ -1,0 +1,7 @@
+site_name: ${{ values.component_id }}
+repo_url: https://gitlab.__APPS_DOMAIN__/development/${{ values.component_id }}-gitops
+edit_uri: edit/main/docs
+plugins:
+  - techdocs-core
+nav:
+  - Overview: index.md

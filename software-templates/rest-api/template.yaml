@@ -134,6 +134,24 @@ spec:
           java_package_path: ${{ parameters.java_package_name | replace('.', '/') if parameters.java_package_name else '' }}
           dotnet_namespace: ${{ parameters.dotnet_namespace }}
 
+    - id: docs
+      name: Generate the TechDocs page
+      action: fetch:template:file
+      input:
+        url: ./skeletons/${{ parameters.java_framework if parameters.language == 'java' else parameters.language }}/README.md
+        targetPath: ./app/docs/index.md
+        values:
+          component_id: ${{ parameters.component_id }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          system: ${{ parameters.system }}
+          language: ${{ parameters.language }}
+          framework: ${{ parameters.java_framework if parameters.language == 'java' else ('aspnetcore' if parameters.language == 'dotnet' else 'express') }}
+          group_id: ${{ parameters.group_id }}
+          java_package_name: ${{ parameters.java_package_name }}
+          java_package_path: ${{ parameters.java_package_name | replace('.', '/') if parameters.java_package_name else '' }}
+          dotnet_namespace: ${{ parameters.dotnet_namespace }}
+
     - id: publish
       name: Publish to GitLab
       action: publish:gitlab

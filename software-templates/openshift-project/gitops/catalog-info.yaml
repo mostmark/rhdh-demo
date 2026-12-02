@@ -9,6 +9,7 @@ metadata:
   annotations:
     argocd/app-name: ${{ values.project_name }}-project
     gitlab.com/project-slug: development/${{ values.project_name }}-gitops
+    backstage.io/techdocs-ref: dir:.
   tags:
     - openshift
     - project
