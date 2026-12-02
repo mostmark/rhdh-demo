@@ -57,7 +57,8 @@ def admin_token():
     raise SystemExit("Keycloak admin login failed")
 
 
-def ensure_client(tok, client_id, secret, redirect_uris, web_origins, service_account=False):
+def ensure_client(tok, client_id, secret, redirect_uris, web_origins, service_account=False,
+                  post_logout_uris=()):
     base = f"/admin/realms/{REALM}/clients"
     _, found = req("GET", f"{base}?clientId={urllib.parse.quote(client_id)}", tok)
     rep = {
@@ -66,7 +67,8 @@ def ensure_client(tok, client_id, secret, redirect_uris, web_origins, service_ac
         "standardFlowEnabled": True, "directAccessGrantsEnabled": False,
         "serviceAccountsEnabled": service_account,
         "redirectUris": redirect_uris, "webOrigins": web_origins,
-        "attributes": {"post.logout.redirect.uris": "+"},
+        # "+" = the redirect URIs; more entries are separated by "##"
+        "attributes": {"post.logout.redirect.uris": "##".join(["+", *post_logout_uris])},
     }
     if found:
         cid = found[0]["id"]
@@ -99,7 +101,8 @@ def main():
     gitlab_host = f"gitlab.{APPS}"
     rhdh = ensure_client(tok, "rhdh", os.environ["RHDH_CLIENT_SECRET"],
                          [f"https://{rhdh_host}/api/auth/keycloak/handler/frame"],
-                         [f"https://{rhdh_host}"], service_account=True)
+                         [f"https://{rhdh_host}"], service_account=True,
+                         post_logout_uris=[f"https://{rhdh_host}/"])
     grant_realm_management(tok, rhdh, ["query-users", "query-groups", "view-users"])
     ensure_client(tok, "gitlab", os.environ["GITLAB_CLIENT_SECRET"],
                   [f"https://{gitlab_host}/users/auth/openid_connect/callback"],

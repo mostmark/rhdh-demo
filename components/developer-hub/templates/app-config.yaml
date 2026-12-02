@@ -72,6 +72,9 @@ data:
             clientId: ${KEYCLOAK_CLIENT_ID}
             clientSecret: ${KEYCLOAK_CLIENT_SECRET}
             prompt: auto
+            # after Sign out and Keycloak's logout page: back to Developer Hub's start page
+            # (allowed for client rhdh by keycloak-config)
+            postLogoutRedirectUri: https://developer-hub.{{ .Values.appsDomain }}/
     signInPage: keycloak
     # RBAC: roles and team bindings come from the demo layer's team-access hook
     # (ConfigMap rbac-policies, mounted by the Backstage CR). Roles created on the
