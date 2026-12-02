@@ -11,6 +11,9 @@ data:
   {{- if (.Values.components | default dict).orchestrator }}
   {{- $plugins = printf "%s%s" $plugins (.Files.Get "files/dynamic-plugins-orchestrator.yaml") }}
   {{- end }}
+  {{- if (.Values.components | default dict).ansible }}
+  {{- $plugins = printf "%s%s" $plugins (.Files.Get "files/dynamic-plugins-ansible.yaml") }}
+  {{- end }}
   dynamic-plugins.yaml: {{ $plugins | quote }}
 ---
 # Platform defaults. The demo layer's app-config-demo is loaded after this and wins.
@@ -146,6 +149,16 @@ data:
     quay:
       apiUrl: https://quay.{{ .Values.appsDomain }}
       uiUrl: https://quay.{{ .Values.appsDomain }}
+    {{- end }}
+    {{- if (.Values.components | default dict).ansible }}
+    # Ansible plug-ins (components.ansible). Content creation (ansible:content:create) needs
+    # the creator service and Dev Spaces only; ansible.rhaap (Automation Platform) stays unset.
+    ansible:
+      devSpaces:
+        baseUrl: https://devspaces.{{ .Values.appsDomain }}
+      creatorService:              # ansible-dev-tools 'adt server', a sidecar in the pod
+        baseUrl: 127.0.0.1
+        port: '8000'
     {{- end }}
     argocd:
       appLocatorMethods:

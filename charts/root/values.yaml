@@ -18,6 +18,9 @@ components:
                           # Backstage CR; wave 4: sample workflow greeting
   devSpaces: true         # wave 0 (before the gitlab seed writes its OAuth Secret): Dev Spaces
   quay: true              # wave 1: Quay registry (demo-grade, local storage) + Quay plugins
+  ansible: false          # trial: Red Hat's Ansible plug-ins for Developer Hub (no Automation
+                          # Platform needed); pulls from registry.redhat.io with the cluster
+                          # pull secret (bootstrap.sh copies it for the plug-in installer)
 
 demoLayer:
   repoPath: demo/rhdh-demo-config
