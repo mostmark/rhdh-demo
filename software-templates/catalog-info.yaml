@@ -14,3 +14,6 @@ spec:
     - ./poi-gateway/template.yaml
     - ./poi-map/template.yaml
     - ./orchestrator-greeting/template.yaml
+    - ./rest-api/template.yaml
+    - ./database/template.yaml
+    - ./openshift-project/template.yaml

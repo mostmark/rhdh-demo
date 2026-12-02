@@ -1,0 +1,38 @@
+schemaVersion: 2.2.0
+metadata:
+  generateName: ${{values.component_id}}-
+components:
+  - name: tools
+    container:
+      # Red Hat's .NET 10 SDK image (the Dev Spaces universal image only has .NET 8)
+      image: registry.access.redhat.com/ubi9/dotnet-100:latest
+      env:
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:8080
+        - name: DOTNET_CLI_TELEMETRY_OPTOUT
+          value: "1"
+        - name: DOTNET_NOLOGO
+          value: "1"
+      memoryLimit: 3Gi
+      cpuLimit: 2000m
+      endpoints:
+        - name: api
+          targetPort: 8080
+          exposure: public
+          protocol: https
+          path: /api/items
+commands:
+  - id: build
+    exec:
+      label: "1. Build"
+      component: tools
+      commandLine: dotnet build
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: build, isDefault: true}
+  - id: run
+    exec:
+      label: "2. Run the API (dotnet watch, live reload)"
+      component: tools
+      commandLine: dotnet watch run --non-interactive
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: run, isDefault: true}

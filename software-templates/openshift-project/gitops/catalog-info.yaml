@@ -1,0 +1,25 @@
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: ${{ values.namespace | dump }}
+  title: ${{ values.display_name | dump }}
+  {%- if values.description %}
+  description: ${{ values.description | dump }}
+  {%- endif %}
+  annotations:
+    argocd/app-name: ${{ values.project_name }}-project
+    gitlab.com/project-slug: development/${{ values.project_name }}-gitops
+  tags:
+    - openshift
+    - project
+    - ${{ values.size }}
+  links:
+    - url: https://console-openshift-console.__APPS_DOMAIN__/k8s/cluster/projects/${{ values.namespace }}
+      title: OpenShift console
+      icon: web
+    - url: https://openshift-gitops-server-openshift-gitops.__APPS_DOMAIN__/applications/openshift-gitops/${{ values.project_name }}-project
+      title: Argo CD
+      icon: dashboard
+spec:
+  type: openshift-project
+  owner: ${{ values.owner | dump }}

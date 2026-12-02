@@ -1,0 +1,174 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: rest-api
+  title: REST API
+  description: >-
+    Create a REST API project in Java (Quarkus or Spring Boot), .NET or Node.js: a GitLab
+    repository with a small CRUD API (items), its OpenAPI definition in the catalog and a
+    devfile, ready to open in OpenShift Dev Spaces. Nothing is built or deployed.
+  tags:
+    - recommended
+    - rest
+    - openapi
+    - java
+    - dotnet
+    - nodejs
+spec:
+  owner: group:default/platform-team
+  type: service
+  parameters:
+    - title: About the API
+      required: [component_id, owner]
+      properties:
+        component_id:
+          title: Name
+          type: string
+          description: >-
+            Unique name: lowercase letters, digits and dashes. Becomes the GitLab repository
+            development/<name> and the catalog component and API.
+          default: my-rest-api
+          pattern: '^[a-z][a-z0-9-]{1,30}[a-z0-9]$'
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: Help others understand what this API is for.
+          default: A REST API for managing items
+        owner:
+          title: Owner
+          type: string
+          description: The team that owns the API
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+        system:
+          title: System
+          type: string
+          description: The system the API belongs to (optional)
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: System
+    - title: Programming language
+      required: [language]
+      properties:
+        language:
+          title: Language
+          type: string
+          default: java
+          enum: [java, dotnet, nodejs]
+          enumNames: [Java, .NET (C#), Node.js (JavaScript)]
+      dependencies:
+        language:
+          oneOf:
+            - properties:
+                language: {const: java}
+                java_framework:
+                  title: Java framework
+                  type: string
+                  default: quarkus
+                  enum: [quarkus, spring-boot]
+                  enumNames: ['Quarkus 4 (Java 21)', 'Spring Boot 4 (Java 21)']
+                group_id:
+                  title: Maven group id
+                  type: string
+                  default: com.example
+                  pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'
+                java_package_name:
+                  title: Java package
+                  type: string
+                  default: com.example.api
+                  pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'
+              required: [java_framework, group_id, java_package_name]
+            - properties:
+                language: {const: dotnet}
+                dotnet_namespace:
+                  title: C# namespace
+                  type: string
+                  description: Root namespace of the project, e.g. Example.Api
+                  default: Example.Api
+                  pattern: '^[A-Z][A-Za-z0-9_]*(\.[A-Z][A-Za-z0-9_]*)*$'
+              required: [dotnet_namespace]
+            - properties:
+                language: {const: nodejs}
+
+  steps:
+    - id: skeleton
+      name: Fetch the ${{ parameters.java_framework if parameters.language == 'java' else parameters.language }} skeleton
+      action: fetch:template
+      input:
+        url: ./skeletons/${{ parameters.java_framework if parameters.language == 'java' else parameters.language }}
+        targetPath: ./app
+        copyWithoutTemplating:
+          - mvnw
+          - mvnw.cmd
+        values:
+          component_id: ${{ parameters.component_id }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          system: ${{ parameters.system }}
+          language: ${{ parameters.language }}
+          framework: ${{ parameters.java_framework if parameters.language == 'java' else ('aspnetcore' if parameters.language == 'dotnet' else 'express') }}
+          group_id: ${{ parameters.group_id }}
+          java_package_name: ${{ parameters.java_package_name }}
+          java_package_path: ${{ parameters.java_package_name | replace('.', '/') if parameters.java_package_name else '' }}
+          dotnet_namespace: ${{ parameters.dotnet_namespace }}
+
+    - id: common
+      name: Add the OpenAPI definition and catalog entities
+      action: fetch:template
+      input:
+        url: ./common
+        targetPath: ./app
+        values:
+          component_id: ${{ parameters.component_id }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          system: ${{ parameters.system }}
+          language: ${{ parameters.language }}
+          framework: ${{ parameters.java_framework if parameters.language == 'java' else ('aspnetcore' if parameters.language == 'dotnet' else 'express') }}
+          group_id: ${{ parameters.group_id }}
+          java_package_name: ${{ parameters.java_package_name }}
+          java_package_path: ${{ parameters.java_package_name | replace('.', '/') if parameters.java_package_name else '' }}
+          dotnet_namespace: ${{ parameters.dotnet_namespace }}
+
+    - id: publish
+      name: Publish to GitLab
+      action: publish:gitlab
+      input:
+        repoUrl: gitlab.__APPS_DOMAIN__?owner=development&repo=${{ parameters.component_id }}
+        sourcePath: ./app
+        repoVisibility: public
+        defaultBranch: main
+        topics:
+          - team-${{ parameters.owner | parseEntityRef | pick('name') }}
+          - rest-api
+          - ${{ parameters.java_framework if parameters.language == 'java' else parameters.language }}
+
+    - id: register
+      name: Register in the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Source code repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Open in OpenShift Dev Spaces
+        icon: code
+        url: https://devspaces.__APPS_DOMAIN__/#https://gitlab.__APPS_DOMAIN__/development/${{ parameters.component_id }}
+      - title: Open component in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}
+    text:
+      - title: Next steps
+        content: |
+          Open the project in **OpenShift Dev Spaces** (link above): the workspace has the
+          toolchain for ${{ parameters.java_framework if parameters.language == 'java' else parameters.language }}
+          and tasks to build and run the API (*Terminal → Run Task → devfile*). The running API
+          answers on `/api/items`; the README lists the commands. The OpenAPI definition is on
+          the API's *Definition* tab in the catalog.

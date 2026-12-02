@@ -1,0 +1,5 @@
+# Read by the platform's Argo CD ApplicationSet gitops-envs: one Application per file.
+name: ${{ values.project_name }}-project
+namespace: ${{ values.namespace }}
+component: ${{ values.project_name }}
+manifests: manifests

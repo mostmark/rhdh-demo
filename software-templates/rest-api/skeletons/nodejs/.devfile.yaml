@@ -1,0 +1,43 @@
+schemaVersion: 2.2.0
+metadata:
+  generateName: ${{values.component_id}}-
+components:
+  - name: tools
+    container:
+      image: registry.redhat.io/devspaces/udi-rhel9:latest
+      env:
+        - name: PORT
+          value: "8080"
+      memoryLimit: 2Gi
+      cpuLimit: 1500m
+      endpoints:
+        - name: api
+          targetPort: 8080
+          exposure: public
+          protocol: https
+          path: /api/items
+commands:
+  - id: install
+    exec:
+      label: "1. Install dependencies"
+      component: tools
+      commandLine: npm install
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: build, isDefault: true}
+  - id: run
+    exec:
+      label: "2. Run the API (node --watch, live reload)"
+      component: tools
+      commandLine: npm install && npm run dev
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: run, isDefault: true}
+  - id: test
+    exec:
+      label: "3. Run the tests"
+      component: tools
+      commandLine: npm test
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: test, isDefault: true}
+events:
+  postStart:
+    - install

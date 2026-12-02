@@ -1,10 +1,14 @@
 # One Application per file environments/<env>.yaml in every repo of GitLab group
 # {{ .Values.serviceApps.group }} that has such a folder (the -gitops repos of the platform
 # software templates, e.g. "Quarkus Service with ArgoCD and a Tekton Pipeline"). Each file
-# names the Application, its namespace (must match demo-*), its Helm chart in the repo and
-# the component label, and is also the chart's values file:
+# names the Application, its namespace (must match demo-*), what to deploy and the component
+# label. What to deploy is either a Helm chart in the repo (the file is also its values file)
+# or a folder of plain YAML manifests:
 #   name: my-app-dev        namespace: demo-my-app-dev    chart: helm/app
 #   component: my-app       environment: dev              image: {tag: latest}
+# or
+#   name: my-db-database    namespace: demo-my-db         manifests: manifests
+#   component: my-db
 # Project: team-<team> from the repo's GitLab topic team-<team>, else demo-apps.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -33,6 +37,22 @@ spec:
               requeueAfterSeconds: 60
               files:
                 - path: environments/*.yaml
+  # the source path: a Helm chart (charts live at helm/<chart>; the environment file is their
+  # values file) or a folder of manifests
+  templatePatch: |
+{{- `
+    spec:
+      source:
+    {{- if hasKey . "manifests" }}
+        path: '{{ .manifests }}'
+        directory:
+          recurse: true
+    {{- else }}
+        path: '{{ .chart }}'
+        helm:
+          valueFiles: ['../../{{ .path.path }}/{{ .path.filename }}']
+    {{- end }}
+` | nindent 4 }}
   template:
     metadata:
       name: {{ `'{{ .name }}'` }}
@@ -47,10 +67,6 @@ spec:
       source:
         repoURL: {{ `'{{ .url }}'` }}
         targetRevision: main
-        path: {{ `'{{ .chart }}'` }}
-        helm:
-          # charts live at helm/<chart>; the environment file is their values file
-          valueFiles: [{{ `'../../{{ .path.path }}/{{ .path.filename }}'` }}]
       destination:
         server: https://kubernetes.default.svc
         namespace: {{ `'{{ .namespace }}'` }}

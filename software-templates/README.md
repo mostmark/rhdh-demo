@@ -10,10 +10,15 @@ only seed commits. Developer Hub discovers `catalog-info.yaml` there.
 | `quarkus-service`: *Quarkus Service with ArgoCD and a Tekton Pipeline* | `development/<name>` (Quarkus app) and `development/<name>-gitops`; Argo CD apps `<name>-build`, `-dev`, `-preprod`, `-prod`. Push to `main` → build + dev; tag `v1.0` → preprod; release of that tag → prod (preprod and prod empty until promoted) |
 | `poi-backend`, `poi-gateway`, `poi-map`: the points-of-interest workshop | A Quarkus backend (national parks), a Quarkus gateway (REST + WebSocket) and an Angular map, all three in one workshop space `demo-<space>`; each push to `main` builds and deploys |
 | `orchestrator-greeting`: *Run the Greeting workflow* | Nothing in Git: runs the Orchestrator's sample workflow `greeting` (action `orchestrator:workflow:run`) for a component picked in the form; the run shows on that component's *Workflows* tab. Needs the `orchestrator` component (on by default) |
+| `rest-api`: *REST API* | `development/<name>`: a small CRUD API (items) in Java (Quarkus 4 or Spring Boot 4, Java 21), .NET 10 (ASP.NET Core minimal API) or Node.js 22 (Express 5), with tests where the stack has them, an OpenAPI definition (registered as an `API` entity) and a devfile for Dev Spaces. Nothing is built or deployed |
+| `database`: *Database* | `development/<name>-gitops` with YAML manifests: a persistent PostgreSQL 18, MySQL 8.4 or MariaDB 11.8 (Red Hat's RHEL 10 images) in project `demo-<name>`; Argo CD app `<name>-database` (auto-sync). A sync-hook Job generates the password into Secret `<name>-credentials` on the first sync (never in Git) |
+| `openshift-project`: *OpenShift Project* | `development/<name>-gitops` with YAML manifests: project `demo-<name>` with a small / medium / large ResourceQuota, a LimitRange and the owner team as admin; Argo CD app `<name>-project` (auto-sync) |
 
 How they run on this platform:
 - Every `-gitops` repo has `environments/*.yaml`; the Argo CD ApplicationSet `gitops-envs`
   makes one Application per file, in the owner team's project `team-<team>` (GitLab topic).
+  A file names either a Helm chart (`chart:`, the file is its values file) or a folder of
+  plain manifests (`manifests:`, used by *Database* and *OpenShift Project*).
 - The Helm charts come from `_shared/charts` (`app`: Deployment, Service, Route; `build`:
   Tekton pipelines `<repo>-ci` and `<repo>-promote`, first build).
 - GitLab's system hook sends pushes and tags to the EventListener in `rhdh-demo-ci`;

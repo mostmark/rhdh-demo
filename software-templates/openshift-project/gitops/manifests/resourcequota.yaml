@@ -1,0 +1,22 @@
+{%- set sizes = {
+  'small':  {'rcpu': '2', 'lcpu': '4',  'rmem': '4Gi',  'lmem': '8Gi',  'pvcs': '5',  'storage': '20Gi',  'pods': '20'},
+  'medium': {'rcpu': '4', 'lcpu': '8',  'rmem': '8Gi',  'lmem': '16Gi', 'pvcs': '10', 'storage': '50Gi',  'pods': '50'},
+  'large':  {'rcpu': '8', 'lcpu': '16', 'rmem': '16Gi', 'lmem': '32Gi', 'pvcs': '20', 'storage': '100Gi', 'pods': '100'}
+} %}
+{%- set q = sizes[values.size] %}
+# Size: ${{ values.size }}. Change the numbers here to resize the project; Argo CD applies it.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: ${{ values.size }}
+  labels:
+    rhdh-demo/size: ${{ values.size }}
+spec:
+  hard:
+    requests.cpu: "${{ q.rcpu }}"
+    limits.cpu: "${{ q.lcpu }}"
+    requests.memory: ${{ q.rmem }}
+    limits.memory: ${{ q.lmem }}
+    persistentvolumeclaims: "${{ q.pvcs }}"
+    requests.storage: ${{ q.storage }}
+    pods: "${{ q.pods }}"

@@ -1,0 +1,41 @@
+schemaVersion: 2.2.0
+metadata:
+  generateName: ${{values.component_id}}-
+components:
+  - name: tools
+    container:
+      image: registry.redhat.io/devspaces/udi-rhel9:latest
+      env:
+        - name: JAVA_HOME
+          value: /usr/lib/jvm/java-21-openjdk
+        - name: MAVEN_OPTS
+          value: "-Dmaven.repo.local=/home/user/.m2/repository"
+      memoryLimit: 4Gi
+      cpuLimit: 2500m
+      volumeMounts:
+        - name: m2
+          path: /home/user/.m2
+      endpoints:
+        - name: api
+          targetPort: 8080
+          exposure: public
+          protocol: https
+          path: /api/items
+  - name: m2
+    volume:
+      size: 1G
+commands:
+  - id: build
+    exec:
+      label: "1. Build and test"
+      component: tools
+      commandLine: ./mvnw package
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: build, isDefault: true}
+  - id: run
+    exec:
+      label: "2. Run the API (Spring Boot)"
+      component: tools
+      commandLine: ./mvnw spring-boot:run
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: run, isDefault: true}

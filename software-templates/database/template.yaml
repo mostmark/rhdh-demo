@@ -1,0 +1,143 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: database
+  title: Database
+  description: >-
+    Deploy a persistent PostgreSQL, MySQL or MariaDB database (Red Hat's images) in its own
+    OpenShift project, the GitOps way: a GitLab repository with the YAML manifests, and an
+    Argo CD application that syncs it automatically. The password is generated in the
+    cluster; it is never stored in Git.
+  tags:
+    - recommended
+    - database
+    - postgresql
+    - mysql
+    - mariadb
+    - gitops
+spec:
+  owner: group:default/platform-team
+  type: resource
+  parameters:
+    - title: About the database
+      required: [component_id, owner]
+      properties:
+        component_id:
+          title: Name
+          type: string
+          description: >-
+            Unique name: lowercase letters, digits and dashes. Becomes the project
+            demo-<name>, the database service <name> and the GitLab repository
+            development/<name>-gitops.
+          default: my-database
+          pattern: '^[a-z][a-z0-9-]{1,20}[a-z0-9]$'
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          default: A database for my application
+        owner:
+          title: Owner
+          type: string
+          description: The team that owns the database (its Argo CD project shows the app)
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+        system:
+          title: System
+          type: string
+          description: The system the database belongs to (optional)
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: System
+    - title: Database
+      required: [db_type, database_name, database_user, storage]
+      properties:
+        db_type:
+          title: Database type
+          type: string
+          default: postgresql
+          enum: [postgresql, mysql, mariadb]
+          enumNames: ['PostgreSQL 18', 'MySQL 8.4', 'MariaDB 11.8']
+        database_name:
+          title: Database name
+          type: string
+          default: appdb
+          pattern: '^[a-z][a-z0-9_]{0,30}$'
+        database_user:
+          title: User
+          type: string
+          description: The application user; its password is generated in the cluster
+          default: app
+          pattern: '^[a-z][a-z0-9_]{0,15}$'
+        storage:
+          title: Storage
+          type: string
+          description: Size of the persistent volume for the data
+          default: 1Gi
+          enum: [1Gi, 5Gi, 10Gi, 20Gi]
+          enumNames: ['1 GiB', '5 GiB', '10 GiB', '20 GiB']
+
+  steps:
+    - id: gitops
+      name: Generate the manifests
+      action: fetch:template
+      input:
+        url: ./gitops
+        targetPath: ./gitops
+        values:
+          component_id: ${{ parameters.component_id }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          owner_name: ${{ parameters.owner | parseEntityRef | pick('name') }}
+          system: ${{ parameters.system }}
+          db_type: ${{ parameters.db_type }}
+          database_name: ${{ parameters.database_name }}
+          database_user: ${{ parameters.database_user }}
+          storage: ${{ parameters.storage }}
+          namespace: demo-${{ parameters.component_id }}
+
+    - id: publish
+      name: Publish the GitOps repository
+      action: publish:gitlab
+      input:
+        repoUrl: gitlab.__APPS_DOMAIN__?owner=development&repo=${{ parameters.component_id }}-gitops
+        sourcePath: ./gitops
+        repoVisibility: public
+        defaultBranch: main
+        topics:
+          - team-${{ parameters.owner | parseEntityRef | pick('name') }}
+          - gitops
+          - database
+
+    - id: register
+      name: Register in the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: GitOps repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Argo CD application
+        icon: dashboard
+        url: https://openshift-gitops-server-openshift-gitops.__APPS_DOMAIN__/applications/openshift-gitops/${{ parameters.component_id }}-database
+      - title: Open database in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}
+    text:
+      - title: What happens next
+        content: |
+          Within a minute Argo CD creates the application **${{ parameters.component_id }}-database**
+          and deploys the database into the project **demo-${{ parameters.component_id }}**. On the
+          first sync a job generates the password into the Secret
+          **${{ parameters.component_id }}-credentials** (keys `database-name`, `database-user`,
+          `database-password`, `host`, `port`, `uri`). Applications in the cluster connect to
+          `${{ parameters.component_id }}.demo-${{ parameters.component_id }}.svc`.
+
+          Change the database by changing the manifests in the GitOps repository; Argo CD applies
+          every push to `main`.

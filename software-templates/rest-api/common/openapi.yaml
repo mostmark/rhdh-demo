@@ -1,0 +1,102 @@
+openapi: 3.0.3
+info:
+  title: ${{ values.component_id }}
+  description: ${{ values.description | dump }}
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Local (also the Dev Spaces endpoint of the workspace)
+tags:
+  - name: items
+    description: Manage items
+paths:
+  /api/items:
+    get:
+      tags: [items]
+      summary: List all items
+      operationId: listItems
+      responses:
+        "200":
+          description: All items
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Item"}
+    post:
+      tags: [items]
+      summary: Create an item
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewItem"}
+      responses:
+        "201":
+          description: The created item
+          headers:
+            Location:
+              description: URL of the new item
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+        "400":
+          description: Invalid input (name missing or longer than 100 characters)
+  /api/items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+    get:
+      tags: [items]
+      summary: Get an item
+      operationId: getItem
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+        "404": {description: No item with this id}
+    put:
+      tags: [items]
+      summary: Replace an item
+      operationId: updateItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewItem"}
+      responses:
+        "200":
+          description: The updated item
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+        "400": {description: Invalid input}
+        "404": {description: No item with this id}
+    delete:
+      tags: [items]
+      summary: Delete an item
+      operationId: deleteItem
+      responses:
+        "204": {description: Deleted}
+        "404": {description: No item with this id}
+components:
+  schemas:
+    NewItem:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100, example: Coffee mug}
+        description: {type: string, example: White, 300 ml}
+    Item:
+      allOf:
+        - type: object
+          required: [id]
+          properties:
+            id: {type: integer, format: int64, example: 1}
+        - $ref: "#/components/schemas/NewItem"

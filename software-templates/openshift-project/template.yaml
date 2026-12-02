@@ -1,0 +1,118 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: openshift-project
+  title: OpenShift Project
+  description: >-
+    Create a project (namespace) in OpenShift with a resource quota of the size you choose
+    (small, medium or large), the GitOps way: a GitLab repository with the YAML manifests and
+    an Argo CD application that syncs it automatically. The owning team becomes the
+    project's admin.
+  tags:
+    - recommended
+    - openshift
+    - project
+    - gitops
+spec:
+  owner: group:default/platform-team
+  type: resource
+  parameters:
+    - title: About the project
+      required: [project_name, owner, size]
+      properties:
+        project_name:
+          title: Name
+          type: string
+          description: >-
+            Lowercase letters, digits and dashes. The project is called demo-<name> (the
+            platform's Argo CD may only manage demo-* projects); the GitLab repository is
+            development/<name>-gitops.
+          default: my-project
+          pattern: '^[a-z][a-z0-9-]{1,20}[a-z0-9]$'
+          ui:autofocus: true
+        display_name:
+          title: Display name
+          type: string
+          description: Shown in the OpenShift console (optional)
+        description:
+          title: Description
+          type: string
+          default: A project for my team
+        owner:
+          title: Owner
+          type: string
+          description: The team that owns the project; its members get the admin role in it
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+        size:
+          title: Size
+          type: string
+          description: The resource quota of the project (requests / limits)
+          default: small
+          enum: [small, medium, large]
+          enumNames:
+            - 'Small: 2 / 4 CPU, 4 / 8 GiB memory, 20 GiB storage, 20 pods'
+            - 'Medium: 4 / 8 CPU, 8 / 16 GiB memory, 50 GiB storage, 50 pods'
+            - 'Large: 8 / 16 CPU, 16 / 32 GiB memory, 100 GiB storage, 100 pods'
+
+  steps:
+    - id: gitops
+      name: Generate the manifests
+      action: fetch:template
+      input:
+        url: ./gitops
+        targetPath: ./gitops
+        values:
+          project_name: ${{ parameters.project_name }}
+          namespace: demo-${{ parameters.project_name }}
+          display_name: ${{ parameters.display_name or parameters.project_name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          owner_name: ${{ parameters.owner | parseEntityRef | pick('name') }}
+          size: ${{ parameters.size }}
+
+    - id: publish
+      name: Publish the GitOps repository
+      action: publish:gitlab
+      input:
+        repoUrl: gitlab.__APPS_DOMAIN__?owner=development&repo=${{ parameters.project_name }}-gitops
+        sourcePath: ./gitops
+        repoVisibility: public
+        defaultBranch: main
+        topics:
+          - team-${{ parameters.owner | parseEntityRef | pick('name') }}
+          - gitops
+          - openshift-project
+
+    - id: register
+      name: Register in the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: GitOps repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Argo CD application
+        icon: dashboard
+        url: https://openshift-gitops-server-openshift-gitops.__APPS_DOMAIN__/applications/openshift-gitops/${{ parameters.project_name }}-project
+      - title: Project in the OpenShift console
+        icon: web
+        url: https://console-openshift-console.__APPS_DOMAIN__/k8s/cluster/projects/demo-${{ parameters.project_name }}
+      - title: Open project in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}
+    text:
+      - title: What happens next
+        content: |
+          Within a minute Argo CD creates the application **${{ parameters.project_name }}-project**,
+          which creates the project **demo-${{ parameters.project_name }}** with the
+          **${{ parameters.size }}** quota and makes the team
+          **${{ parameters.owner | parseEntityRef | pick('name') }}** its admin.
+
+          To change the size later, edit `manifests/resourcequota.yaml` in the GitOps repository;
+          Argo CD applies every push to `main`.

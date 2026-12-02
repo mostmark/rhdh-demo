@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${{ values.component_id }}
+  labels:
+    app.kubernetes.io/name: ${{ values.component_id }}
+    backstage.io/kubernetes-id: ${{ values.component_id }}
+spec:
+  selector:
+    app.kubernetes.io/name: ${{ values.component_id }}
+  ports:
+    - name: ${{ values.db_type }}
+      port: ${{ '5432' if values.db_type == 'postgresql' else '3306' }}
+      targetPort: ${{ '5432' if values.db_type == 'postgresql' else '3306' }}

@@ -1,0 +1,85 @@
+{%- set pg = values.db_type == 'postgresql' %}
+{%- set images = {'postgresql': 'registry.redhat.io/rhel10/postgresql-18:latest', 'mysql': 'registry.redhat.io/rhel10/mysql-84:latest', 'mariadb': 'registry.redhat.io/rhel10/mariadb-118:latest'} %}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${{ values.component_id }}
+  labels:
+    app.kubernetes.io/name: ${{ values.component_id }}
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: ${{ values.component_id }}
+    app.openshift.io/runtime: ${{ values.db_type }}
+    backstage.io/kubernetes-id: ${{ values.component_id }}
+spec:
+  replicas: 1
+  # one pod at a time: the data volume is ReadWriteOnce
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ${{ values.component_id }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ${{ values.component_id }}
+        app.kubernetes.io/component: database
+        backstage.io/kubernetes-id: ${{ values.component_id }}
+    spec:
+      containers:
+        - name: database
+          image: ${{ images[values.db_type] }}
+          ports:
+            - name: ${{ values.db_type }}
+              containerPort: ${{ '5432' if pg else '3306' }}
+          env:
+{%- if pg %}
+            - name: POSTGRESQL_DATABASE
+              valueFrom: {secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-name}}
+            - name: POSTGRESQL_USER
+              valueFrom: {secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-user}}
+            - name: POSTGRESQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-password}}
+            - name: POSTGRESQL_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-root-password}}
+{%- else %}
+            - name: MYSQL_DATABASE
+              valueFrom: {secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-name}}
+            - name: MYSQL_USER
+              valueFrom: {secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-user}}
+            - name: MYSQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-password}}
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: ${{ values.component_id }}-credentials, key: database-root-password}}
+{%- endif %}
+          readinessProbe:
+            exec:
+{%- if pg %}
+              command: [/usr/libexec/check-container]
+{%- else %}
+              # mariadb-admin on MariaDB (mysqladmin is deprecated there), mysqladmin on MySQL
+              command: [/bin/sh, -c, 'MYSQL_PWD="$MYSQL_PASSWORD" $(command -v mariadb-admin || command -v mysqladmin) -u "$MYSQL_USER" -h 127.0.0.1 ping']
+{%- endif %}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+{%- if pg %}
+            exec:
+              command: [/usr/libexec/check-container, --live]
+{%- else %}
+            tcpSocket:
+              port: 3306
+{%- endif %}
+            initialDelaySeconds: 120
+            periodSeconds: 10
+            timeoutSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - name: data
+              mountPath: ${{ '/var/lib/pgsql/data' if pg else '/var/lib/mysql/data' }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ${{ values.component_id }}-data
