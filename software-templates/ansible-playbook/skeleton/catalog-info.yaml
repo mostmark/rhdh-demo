@@ -1,0 +1,32 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.component_id | dump }}
+  {%- if values.description %}
+  description: ${{ values.description | dump }}
+  {%- endif %}
+  annotations:
+    gitlab.com/project-slug: development/${{ values.component_id }}
+    backstage.io/techdocs-ref: dir:.
+    # CI tab (PipelineRuns in demo-<name>) and the sample app wherever it was deployed
+    backstage.io/kubernetes-id: ${{ values.component_id }}
+    tekton.dev/cicd: "true"
+    # the CI's Argo CD application
+    argocd/app-selector: rhdh-demo/component=${{ values.component_id }}
+  tags:
+    - ansible
+    - playbook
+  links:
+    - url: https://devspaces.__APPS_DOMAIN__/#https://gitlab.__APPS_DOMAIN__/development/${{ values.component_id }}
+      title: OpenShift Dev Spaces (VS Code)
+      icon: code
+    - url: https://openshift-gitops-server-openshift-gitops.__APPS_DOMAIN__/applications?labels=rhdh-demo%2Fcomponent%3D${{ values.component_id }}
+      title: Argo CD (CI)
+      icon: dashboard
+spec:
+  type: automation
+  lifecycle: experimental
+  owner: ${{ values.owner | dump }}
+  {%- if values.system %}
+  system: ${{ values.system | dump }}
+  {%- endif %}

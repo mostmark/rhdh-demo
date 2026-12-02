@@ -1,0 +1,35 @@
+---
+- name: Check that a target namespace is set
+  ansible.builtin.assert:
+    that: web_app_namespace | length > 0
+    fail_msg: >-
+      No target namespace. Outside Dev Spaces, set one:
+      ansible-playbook site.yml -e web_app_namespace=<your OpenShift project>
+    quiet: true
+
+- name: Apply the app's resources
+  kubernetes.core.k8s:
+    state: "{{ web_app_state }}"
+    namespace: "{{ web_app_namespace }}"
+    template: "{{ item }}"
+    wait: true
+    wait_timeout: 180
+  loop:
+    - configmap.yaml.j2
+    - deployment.yaml.j2
+    - service.yaml.j2
+    - route.yaml.j2
+
+- name: Read the app's route
+  kubernetes.core.k8s_info:
+    api_version: route.openshift.io/v1
+    kind: Route
+    name: "{{ web_app_name }}"
+    namespace: "{{ web_app_namespace }}"
+  register: web_app_route
+  when: web_app_state == 'present'
+
+- name: Show where the app runs
+  ansible.builtin.debug:
+    msg: "{{ web_app_name }} runs at https://{{ web_app_route.resources[0].spec.host }}"
+  when: web_app_state == 'present'

@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ web_app_name }}
+  labels:
+    {{ lookup('ansible.builtin.template', 'labels.j2') | indent(4) }}
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <title>{{ web_app_name }}</title>
+      <style>
+        body { font-family: "Red Hat Text", system-ui, sans-serif; margin: 0; min-height: 100vh;
+               display: grid; place-items: center; background: #f2f2f2; color: #151515; }
+        main { background: #fff; padding: 2.5rem 3rem; border-top: 6px solid #e00; max-width: 40rem; }
+        h1 { margin: 0 0 1rem; font-size: 1.75rem; }
+        dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1.5rem; color: #4d4d4d; }
+        dt { font-weight: 600; }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h1>{{ web_app_message | e }}</h1>
+        <dl>
+          <dt>App</dt><dd>{{ web_app_name | e }}</dd>
+          <dt>Namespace</dt><dd>{{ web_app_namespace | e }}</dd>
+          <dt>Deployed</dt><dd>{{ now(utc=true).strftime('%Y-%m-%d %H:%M UTC') }} by an Ansible playbook</dd>
+        </dl>
+      </main>
+    </body>
+    </html>

@@ -13,6 +13,7 @@ only seed commits. Developer Hub discovers `catalog-info.yaml` there.
 | `rest-api`: *REST API* | `development/<name>`: a small CRUD API (items) in Java (Quarkus 4 or Spring Boot 4, Java 21), .NET 10 (ASP.NET Core minimal API) or Node.js 22 (Express 5), with tests where the stack has them, an OpenAPI definition (registered as an `API` entity) and a devfile for Dev Spaces. Nothing is built or deployed |
 | `database`: *Database* | `development/<name>-gitops` with YAML manifests: a persistent PostgreSQL 18, MySQL 8.4 or MariaDB 11.8 (Red Hat's RHEL 10 images) in project `demo-<name>`; Argo CD app `<name>-database` (auto-sync). A sync-hook Job generates the password into Secret `<name>-credentials` on the first sync (never in Git); the owner team is the project's admin, so it can read the Secret |
 | `openshift-project`: *OpenShift Project* | `development/<name>-gitops` with YAML manifests: project `demo-<name>` with a small / medium / large ResourceQuota, a LimitRange and the owner team as admin; Argo CD app `<name>-project` (auto-sync) |
+| `ansible-playbook`: *Ansible Playbook Project* | `development/<name>`: an Ansible playbook project (ansible-creator's layout: `site.yml`, role `web_app`, inventory, `collections/requirements.yml`, ansible-lint profile `production`) whose sample playbook deploys a small httpd page to the workspace's own OpenShift project with `kubernetes.core`; devfile with Ansible's Dev Spaces image `ansible-devspaces`. Its `environments/ci.yaml` makes Argo CD app `<name>-ci`: Tekton pipeline `<name>-ci` in `demo-<name>` (ansible-lint + syntax check on every push to `main`, one first run) |
 
 How they run on this platform:
 - Every `-gitops` repo has `environments/*.yaml`; the Argo CD ApplicationSet `gitops-envs`
@@ -51,6 +52,6 @@ The workshop's `poi-backend` and `poi-gateway` are upgraded the same way from Qu
 (`ng update` one major at a time, the application builder, `@bluehalo/ngx-leaflet` instead
 of the discontinued `@asymmetrik` packages) on UBI 10 Node.js 24 and nginx 1.26 images.
 
-*REST API*, *Database* and *OpenShift Project* also publish their README as TechDocs: the
+*REST API*, *Database*, *OpenShift Project* and *Ansible Playbook Project* also publish their README as TechDocs: the
 template renders the README a second time into `docs/index.md`, next to an `mkdocs.yaml`, and
 the catalog entity has `backstage.io/techdocs-ref: dir:.`.

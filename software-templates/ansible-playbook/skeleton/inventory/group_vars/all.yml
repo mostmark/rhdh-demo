@@ -1,0 +1,8 @@
+---
+# The sample app (role web_app). Override any of these with -e, for example
+#   ansible-playbook site.yml -e web_app_namespace=my-project
+web_app_name: ${{ values.component_id }}
+web_app_component: ${{ values.component_id }}
+web_app_message: Hello from ${{ values.component_id }}, deployed with Ansible
+# In Dev Spaces: the workspace's own OpenShift project, where you may create resources
+web_app_namespace: "{{ lookup('ansible.builtin.env', 'DEVWORKSPACE_NAMESPACE') }}"

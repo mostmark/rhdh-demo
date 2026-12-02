@@ -1,0 +1,117 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: ansible-playbook-project
+  title: Ansible Playbook Project
+  description: >-
+    Create an Ansible playbook project: a GitLab repository laid out like ansible-creator's
+    playbook project, with a sample playbook that deploys a small web app to OpenShift with
+    kubernetes.core, ready to open in OpenShift Dev Spaces. Every push to main runs
+    ansible-lint and a syntax check in a Tekton pipeline.
+  tags:
+    - recommended
+    - ansible
+    - automation
+spec:
+  owner: group:default/platform-team
+  type: automation
+  parameters:
+    - title: About the project
+      required: [component_id, owner]
+      properties:
+        component_id:
+          title: Name
+          type: string
+          description: >-
+            Unique name: lowercase letters, digits and dashes. Becomes the GitLab repository
+            development/<name>, the catalog component, the sample app and the CI namespace
+            demo-<name>.
+          default: my-automation
+          pattern: '^[a-z][a-z0-9-]{1,30}[a-z0-9]$'
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: Help others understand what this automation is for.
+          default: Ansible automation that deploys a sample web app to OpenShift
+        owner:
+          title: Owner
+          type: string
+          description: The team that owns the project (its Argo CD project shows the CI)
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+        system:
+          title: System
+          type: string
+          description: The system the project belongs to (optional)
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: System
+  steps:
+    - id: skeleton
+      name: Fetch the playbook project
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: ./app
+        # Ansible's own Jinja templates: copied as they are
+        copyWithoutTemplating:
+          - roles/web_app/templates/*
+        values:
+          component_id: ${{ parameters.component_id }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          owner_name: ${{ parameters.owner | parseEntityRef | pick('name') }}
+          system: ${{ parameters.system }}
+    - id: docs
+      name: Generate the TechDocs page
+      action: fetch:template:file
+      input:
+        url: ./skeleton/README.md
+        targetPath: ./app/docs/index.md
+        values:
+          component_id: ${{ parameters.component_id }}
+          description: ${{ parameters.description }}
+          owner_name: ${{ parameters.owner | parseEntityRef | pick('name') }}
+    - id: publish
+      name: Publish to GitLab
+      action: publish:gitlab
+      input:
+        repoUrl: gitlab.__APPS_DOMAIN__?owner=development&repo=${{ parameters.component_id }}
+        sourcePath: ./app
+        repoVisibility: public
+        defaultBranch: main
+        topics:
+          - team-${{ parameters.owner | parseEntityRef | pick('name') }}
+          - ansible
+    - id: register
+      name: Register in the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+  output:
+    links:
+      - title: Source code repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Open in OpenShift Dev Spaces
+        icon: code
+        url: https://devspaces.__APPS_DOMAIN__/#https://gitlab.__APPS_DOMAIN__/development/${{ parameters.component_id }}
+      - title: Open component in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}
+    text:
+      - title: Next steps
+        content: |
+          Open the project in **OpenShift Dev Spaces** (link above). The workspace has
+          ansible-core, ansible-lint and the Ansible VS Code extension, and installs the
+          collections at start. *Terminal → Run Task… → devfile* → **2. Deploy the sample
+          app** runs `site.yml`, which deploys a small web app into your workspace's
+          OpenShift project and prints its URL; **4. Remove the sample app** cleans up.
+
+          Argo CD creates the CI for this repository within a minute or two (namespace
+          demo-${{ parameters.component_id }}) and runs it once. After that, every push to
+          `main` runs ansible-lint and a syntax check; the component's *CI* tab shows the runs.

@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ web_app_name }}
+  labels:
+    {{ lookup('ansible.builtin.template', 'labels.j2') | indent(4) }}
+spec:
+  replicas: {{ web_app_replicas }}
+  selector:
+    matchLabels:
+      app: {{ web_app_name }}
+  template:
+    metadata:
+      labels:
+        {{ lookup('ansible.builtin.template', 'labels.j2') | indent(8) }}
+      annotations:
+        # a new page (message, timestamp) rolls the pods
+        web-app/page-hash: "{{ lookup('ansible.builtin.template', 'configmap.yaml.j2') | hash('sha1') }}"
+    spec:
+      containers:
+        - name: httpd
+          image: {{ web_app_image }}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /, port: 8080}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - name: page
+              mountPath: /var/www/html
+      volumes:
+        - name: page
+          configMap:
+            name: {{ web_app_name }}

@@ -1,0 +1,45 @@
+schemaVersion: 2.2.2
+metadata:
+  generateName: ${{ values.component_id }}-
+components:
+  # Ansible's Dev Spaces image (ansible-dev-tools): ansible-core, ansible-lint,
+  # ansible-navigator, the Python kubernetes library and oc
+  - name: tooling-container
+    container:
+      image: ghcr.io/ansible/ansible-devspaces:latest
+      memoryRequest: 256Mi
+      memoryLimit: 4Gi
+      cpuRequest: 250m
+      cpuLimit: 2000m
+commands:
+  - id: install-collections
+    exec:
+      label: "1. Install the collections (collections/requirements.yml)"
+      component: tooling-container
+      commandLine: ansible-galaxy collection install -r collections/requirements.yml -p collections
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: build, isDefault: true}
+  - id: deploy
+    exec:
+      label: "2. Deploy the sample app (site.yml)"
+      component: tooling-container
+      commandLine: ansible-playbook site.yml
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: run, isDefault: true}
+  - id: lint
+    exec:
+      label: "3. Lint (ansible-lint, as in CI)"
+      component: tooling-container
+      commandLine: ansible-lint
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: test, isDefault: true}
+  - id: cleanup
+    exec:
+      label: "4. Remove the sample app (cleanup.yml)"
+      component: tooling-container
+      commandLine: ansible-playbook cleanup.yml
+      workingDir: ${PROJECT_SOURCE}
+      group: {kind: run}
+events:
+  postStart:
+    - install-collections

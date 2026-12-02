@@ -17,3 +17,4 @@ spec:
     - ./rest-api/template.yaml
     - ./database/template.yaml
     - ./openshift-project/template.yaml
+    - ./ansible-playbook/template.yaml

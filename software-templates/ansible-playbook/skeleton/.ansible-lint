@@ -1,0 +1,11 @@
+---
+# ansible-lint configuration (also used by the CI pipeline)
+profile: production
+exclude_paths:
+  - collections/ansible_collections/
+  - ci/
+  - environments/
+  - docs/
+  - catalog-info.yaml
+  - mkdocs.yaml
+  - .devfile.yaml

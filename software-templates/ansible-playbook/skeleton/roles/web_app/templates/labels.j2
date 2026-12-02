@@ -1,0 +1,6 @@
+app: {{ web_app_name }}
+app.kubernetes.io/name: {{ web_app_name }}
+app.kubernetes.io/part-of: {{ web_app_component }}
+app.kubernetes.io/managed-by: ansible
+app.openshift.io/runtime: apache
+backstage.io/kubernetes-id: {{ web_app_component }}

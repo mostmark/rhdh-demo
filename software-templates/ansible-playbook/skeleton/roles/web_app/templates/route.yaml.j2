@@ -1,0 +1,15 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ web_app_name }}
+  labels:
+    {{ lookup('ansible.builtin.template', 'labels.j2') | indent(4) }}
+spec:
+  to:
+    kind: Service
+    name: {{ web_app_name }}
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

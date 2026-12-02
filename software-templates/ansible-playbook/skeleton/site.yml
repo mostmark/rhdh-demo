@@ -1,0 +1,6 @@
+---
+- name: Deploy the sample web app to OpenShift
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - role: web_app

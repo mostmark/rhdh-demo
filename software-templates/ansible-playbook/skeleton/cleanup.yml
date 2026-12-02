@@ -1,0 +1,8 @@
+---
+- name: Remove the sample web app from OpenShift
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - role: web_app
+      vars:
+        web_app_state: absent

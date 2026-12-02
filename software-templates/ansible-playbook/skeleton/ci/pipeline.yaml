@@ -1,0 +1,55 @@
+# ansible-lint and a syntax check of the playbooks on every push to main
+# (started by the platform's EventListener with git-url and git-revision of the push).
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: ${{ values.component_id }}-ci
+  labels:
+    backstage.io/kubernetes-id: ${{ values.component_id }}
+spec:
+  params:
+    - {name: git-url, type: string, default: "https://gitlab.__APPS_DOMAIN__/development/${{ values.component_id }}.git"}
+    - {name: git-revision, type: string, default: main}
+  workspaces:
+    - name: source
+  tasks:
+    - name: fetch-source
+      taskRef:
+        resolver: cluster
+        params:
+          - {name: kind, value: task}
+          - {name: name, value: git-clone}
+          - {name: namespace, value: openshift-pipelines}
+      params:
+        - {name: URL, value: $(params.git-url)}
+        - {name: REVISION, value: $(params.git-revision)}
+      workspaces:
+        - {name: output, workspace: source, subPath: src}
+    - name: ansible-lint
+      runAfter: [fetch-source]
+      workspaces:
+        - {name: source, workspace: source}
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          # the same image as the Dev Spaces workspace (.devfile.yaml)
+          - name: lint
+            image: ghcr.io/ansible/ansible-devspaces:latest
+            workingDir: $(workspaces.source.path)/src
+            env:
+              - {name: HOME, value: /tmp/home}
+              - {name: ANSIBLE_LOCAL_TEMP, value: /tmp/ansible}
+            computeResources:
+              requests: {cpu: 250m, memory: 512Mi}
+              limits: {memory: 2Gi}
+            script: |
+              #!/bin/bash
+              set -euo pipefail
+              mkdir -p "$HOME"
+              echo "== collections"
+              ansible-galaxy collection install -r collections/requirements.yml -p collections
+              echo "== ansible-lint"
+              ansible-lint --offline
+              echo "== syntax check"
+              for p in *.yml; do ansible-playbook --syntax-check "$p"; done

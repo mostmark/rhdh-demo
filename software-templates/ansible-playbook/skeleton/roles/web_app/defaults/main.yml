@@ -1,0 +1,11 @@
+---
+# present: create or update the app; absent: remove it
+web_app_state: present
+web_app_name: sample-app
+# value of the label backstage.io/kubernetes-id: Developer Hub shows the app on the
+# component's Kubernetes and Topology tabs
+web_app_component: "{{ web_app_name }}"
+web_app_namespace: ""
+web_app_message: Hello from Ansible
+web_app_replicas: 1
+web_app_image: registry.access.redhat.com/ubi9/httpd-24:latest

@@ -1,0 +1,6 @@
+# collections from collections/requirements.yml (ansible-galaxy collection install … -p collections)
+collections/ansible_collections/
+.logs/
+*.retry
+__pycache__/
+.cache/

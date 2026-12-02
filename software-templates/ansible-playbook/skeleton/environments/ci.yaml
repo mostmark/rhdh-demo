@@ -1,0 +1,7 @@
+# Read by the platform's Argo CD ApplicationSet gitops-envs: one Application per file.
+# It applies the manifests in ci/ (the pipeline) to namespace demo-<name>; a push to main
+# starts the pipeline there (platform EventListener gitlab-push).
+name: ${{ values.component_id }}-ci
+namespace: demo-${{ values.component_id }}
+component: ${{ values.component_id }}
+manifests: ci
