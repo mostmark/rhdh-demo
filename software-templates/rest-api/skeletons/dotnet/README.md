@@ -16,7 +16,10 @@ Developer Hub shows it on the API's *Definition* tab.
 | `GET` | `/health` | health |
 
 ASP.NET Core also serves the generated OpenAPI document at `/openapi/v1.json`.
-Dev Spaces uses Red Hat's .NET 10 SDK image (`ubi9/dotnet-100`).
+The Dev Spaces workspace has two containers: `tools` (editor, terminals, git; its own `dotnet`
+is .NET 8) and `dotnet` (Red Hat's .NET 10 SDK image `ubi9/dotnet-100`), where the build and
+run tasks run. For `dotnet` commands of your own, open a terminal in that container
+(*Terminal → Open a Terminal in a specific container → dotnet*).
 
 ## In OpenShift Dev Spaces
 
