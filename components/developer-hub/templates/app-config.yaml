@@ -37,6 +37,12 @@ data:
       extensions:
         - page:home: false
         - home-page-widget:search/search-bar: false
+        # The TechDocs tab comes without a filter, so it shows on every entity (Users,
+        # Groups, …) with a "Missing Annotation" error. Show it only where docs exist.
+        - entity-content:techdocs:
+            config:
+              filter:
+                metadata.annotations.backstage.io/techdocs-ref: {$exists: true}
     backend:
       baseUrl: https://{{ $host }}
       cors:
