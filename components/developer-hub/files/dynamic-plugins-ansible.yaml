@@ -1,7 +1,0 @@
-  # --- Ansible (components.ansible): Red Hat's Ansible plug-ins, bundle automation-portal 2.3.3
-  #     (registry.redhat.io, needs the registry login in Secret dynamic-plugins-registry-auth).
-  #     Frontend: the /ansible page (new frontend system: the bundle exports a FrontendPlugin).
-  #     Scaffolder module: ansible:content:create etc. (creator service), plus rhaap:* actions
-  #     that would need Automation Platform and aren't used here.
-  - {package: "oci://registry.redhat.io/ansible-automation-platform/automation-portal@sha256:6657ef8eae2058743546a4fb62dc517f978cdc63de55ef02e1a2c8ff160042fe!ansible-plugin-backstage-rhaap", enabled: true}
-  - {package: "oci://registry.redhat.io/ansible-automation-platform/automation-portal@sha256:6657ef8eae2058743546a4fb62dc517f978cdc63de55ef02e1a2c8ff160042fe!ansible-plugin-scaffolder-backend-module-backstage-rhaap", enabled: true}

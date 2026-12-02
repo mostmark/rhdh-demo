@@ -248,24 +248,6 @@ ensure_secret rhdh rhdh-secrets \
   "KEYCLOAK_CLIENT_ID=rhdh" "KEYCLOAK_CLIENT_SECRET=$RHDH_CLIENT_SECRET"
 # filled in by the seed Jobs (GitLab token, Argo CD token); placeholders until then
 ensure_secret rhdh rhdh-integrations "GITLAB_TOKEN=pending" "ARGOCD_TOKEN=pending"
-# Registry login for the dynamic-plugin installer (Red Hat plug-ins on registry.redhat.io,
-# e.g. the Ansible plug-ins): the registry.redhat.io entry of the cluster pull secret, nothing
-# else. The Operator mounts this Secret name into the installer only (~/.config/containers).
-# Refreshed on every run, so a renewed pull secret reaches it.
-registry_auth() {
-  oc get secret pull-secret -n openshift-config -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d \
-    | python3 -c 'import json,sys; a=json.load(sys.stdin)["auths"]; print(json.dumps({"auths": {"registry.redhat.io": a["registry.redhat.io"]}}))'
-}
-if ! command -v python3 >/dev/null; then
-  info "python3 not found; secret rhdh/dynamic-plugins-registry-auth not created (only needed for components.ansible)"
-elif REG_AUTH="$(registry_auth 2>/dev/null)"; then
-  printf '%s' "$REG_AUTH" | oc create secret generic dynamic-plugins-registry-auth -n rhdh \
-    --from-file=auth.json=/dev/stdin --dry-run=client -o yaml | oc apply -f - >/dev/null
-  info "secret rhdh/dynamic-plugins-registry-auth: registry.redhat.io login from the cluster pull secret"
-else
-  info "cluster pull secret has no registry.redhat.io login; plug-ins from there (Ansible) won't install"
-fi
-unset REG_AUTH
 unset DEMO_PW RHDH_CLIENT_SECRET GITLAB_CLIENT_SECRET
 
 # ---------------------------------------------------------------- 6. root Application
