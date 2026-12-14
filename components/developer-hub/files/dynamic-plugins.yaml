@@ -20,3 +20,10 @@ plugins:
   - {package: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-argocd@sha256:d0c5689e4fc7b3bd74adf98dfad311dc81c73d8457b6113abf3a3926386e57eb", enabled: true}
   - {package: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-backstage-plugin-argo-cd-backend@sha256:0b57894699c3bb220de7af363611f51dcd98d72b4f17c1157c9f5e7641b07169", enabled: true}
   - {package: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tekton@sha256:5aa66213e061e2d86e8a7566e0ac9d957fa6fa983121b8cff370b529fc017027", enabled: true}
+  # GitLab tab on entities (immobiliare backstage-plugin-gitlab 7.0.1): issues, merge
+  # requests, pipelines, releases… Not packaged for 2.1; these are the overlay repo's
+  # bs_1.49.4__7.0.1 builds (main branch). The frontend's `alpha` module is the New
+  # Frontend System plugin, which 2.1 loads. Backend: proxy to GitLab with the
+  # integration token.
+  - {package: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/immobiliarelabs-backstage-plugin-gitlab@sha256:9f758d985ae10c0c9a65931c0dd29c15886315305f3a0fb839517d91761a133f", enabled: true}
+  - {package: "oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/immobiliarelabs-backstage-plugin-gitlab-backend@sha256:3d31c16b31c491c42620e9e2172ef26d7f9bfcc4056152f82a5658907bc8ce6a", enabled: true}

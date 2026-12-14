@@ -43,6 +43,21 @@ data:
             config:
               filter:
                 metadata.annotations.backstage.io/techdocs-ref: {$exists: true}
+        # GitLab plugin: one "GitLab" tab (issues, merge requests, pipelines, …) on
+        # entities with a GitLab project annotation. Its cards have no filter and would
+        # land on every entity's Overview, so they're off.
+        - entity-content:gitlab/gitlab:
+            config:
+              title: GitLab
+        - entity-card:gitlab/readme: false
+        - entity-card:gitlab/coverage: false
+        - entity-card:gitlab/releases: false
+        - entity-card:gitlab/merge-requests-stats: false
+        - entity-card:gitlab/people: false
+        - entity-card:gitlab/languages: false
+        - entity-card:gitlab/issues-table: false
+        - entity-card:gitlab/pipelines-table: false
+        - entity-card:gitlab/merge-requests-table: false
     backend:
       baseUrl: https://{{ $host }}
       cors:
