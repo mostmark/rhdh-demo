@@ -2,7 +2,8 @@
 
 Idempotent. Creates or updates:
   - client `rhdh` (Developer Hub sign-in + Keycloak org import; its service account
-    gets realm-management query-users, query-groups, view-users)
+    gets realm-management query-users, query-groups, view-users, and the client scope
+    kc-admin-api where Keycloak has it)
   - client `gitlab` (GitLab sign-in)
 The demo organisation (groups, users) belongs to the demo layer and is applied by the
 demo-layer-hooks org sync Job. Never touches the realm import or the client `idp-4-ocp`.
@@ -95,6 +96,20 @@ def grant_realm_management(tok, client_uuid, roles):
     print(f"service account of {client_uuid[:8]}…: {', '.join(roles)}")
 
 
+def ensure_admin_api_scope(tok, client_uuid):
+    """Newer Keycloak builds (seen in RHBK 26.6.9) accept a token on the admin REST API
+    only with the audience from the built-in client scope `kc-admin-api`; without it the
+    org provider's service-account token gets 401. Older builds don't have the scope."""
+    base = f"/admin/realms/{REALM}"
+    _, scopes = req("GET", f"{base}/client-scopes", tok)
+    scope = next((s for s in scopes if s["name"] == "kc-admin-api"), None)
+    if not scope:
+        print("client scope kc-admin-api: not in this Keycloak, nothing to do")
+        return
+    req("PUT", f"{base}/clients/{client_uuid}/default-client-scopes/{scope['id']}", tok)
+    print(f"client {client_uuid[:8]}…: default client scope kc-admin-api")
+
+
 def main():
     tok = admin_token()
     rhdh_host = f"developer-hub.{APPS}"
@@ -104,6 +119,7 @@ def main():
                          [f"https://{rhdh_host}"], service_account=True,
                          post_logout_uris=[f"https://{rhdh_host}/"])
     grant_realm_management(tok, rhdh, ["query-users", "query-groups", "view-users"])
+    ensure_admin_api_scope(tok, rhdh)
     ensure_client(tok, "gitlab", os.environ["GITLAB_CLIENT_SECRET"],
                   [f"https://{gitlab_host}/users/auth/openid_connect/callback"],
                   [f"https://{gitlab_host}"])
