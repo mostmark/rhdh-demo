@@ -1,0 +1,14 @@
+# Persistent dynamic plugins cache, mounted as dynamic-plugins-root by the Backstage CR's
+# deployment patch (one pod at a time, so ReadWriteOnce is enough).
+apiVersion: v1
+kind: PersistentVolumeClaim
+# Same sync wave as the CR on purpose: with a WaitForFirstConsumer storage class the claim
+# stays Pending until the Developer Hub pod uses it, so an earlier wave would never get healthy.
+metadata:
+  name: dynamic-plugins-root
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.pluginVolumeSize }}

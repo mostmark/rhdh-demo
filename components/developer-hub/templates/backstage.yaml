@@ -53,11 +53,30 @@ spec:
           type: Recreate
         template:
           spec:
+            # Dynamic plugins cache (RHDH 2.1 docs: "Dynamic plugins cache", "Create PVC with
+            # Operator"): the plugins live on a persistent volume, so a restart skips every
+            # plugin whose package and config are unchanged ("already installed, skipping")
+            # and makes no registry call for it. Only the catalog index is fetched each time.
             volumes:
-              - name: dynamic-plugins-root
-                ephemeral:
-                  volumeClaimTemplate:
-                    spec:
-                      resources:
-                        requests:
-                          storage: {{ .Values.pluginVolumeSize }}
+              - $patch: replace
+                name: dynamic-plugins-root
+                persistentVolumeClaim:
+                  claimName: dynamic-plugins-root
+            # Registry hiccups (registry.access.redhat.com answering "unauthorized" for a
+            # signature or blob, seen 2026-12-14) make the installer fail. A container restart
+            # then gets stuck on the dynamic-plugins.yaml subPath mount (CreateContainerError),
+            # so retry inside the same container instead. One pod at a time (Recreate, RWO
+            # volume): a lock file left by a killed pod can't belong to a running install.
+            initContainers:
+              - name: install-dynamic-plugins
+                command:
+                  - sh
+                  - -c
+                  - |
+                    rm -f /dynamic-plugins-root/install-dynamic-plugins.lock
+                    for attempt in 1 2 3; do
+                      ./install-dynamic-plugins.sh /dynamic-plugins-root && exit 0
+                      echo "======= install attempt $attempt failed; retrying in 20 s"
+                      sleep 20
+                    done
+                    exit 1
