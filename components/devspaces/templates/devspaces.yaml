@@ -38,7 +38,10 @@ spec:
     defaultNamespace:
       template: <username>-devspaces
       autoProvision: true
-    secondsOfInactivityBeforeIdling: 1800
+    # Demo cluster with a single user: long idle timeout (5 h), several workspaces at once
+    # (the default is 1 running workspace per user).
+    secondsOfInactivityBeforeIdling: 18000
+    maxNumberOfRunningWorkspacesPerUser: 5
     secondsOfRunBeforeIdling: -1
     startTimeoutSeconds: 600
     storage:
